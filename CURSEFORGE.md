@@ -17,6 +17,8 @@
 - **Every recipe you know, ranked** by what one craft earns: sold to a vendor, at auction (after the 5% cut), or whichever is better. Click a recipe to open it.
 - **Auction house bargains**: items listed under what a vendor pays for them. Click one with the auction house open and every listing under the vendor price is counted, with the profit from buying them all.
 
+- **Disenchant value** for gear that can be disenchanted: what its materials fetch from a vendor and at auction.
+
 Reagents are priced at the cheaper of the auction house and a vendor, with your reputation discount included. Vendor prices are recorded at every merchant you visit.
 
 ![Your recipes, ranked by profit if sold at auction](https://raw.githubusercontent.com/handmade0octopus/KorwinEconomy/main/art/screenshots/recipes-by-auction.png)

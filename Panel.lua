@@ -34,12 +34,57 @@ local MODES = {
 -- The tabs: their buttons, and how each list is headed. A heading sits where its column does.
 local TABS = {
   {
-    key = "recipes", label = "Recipes", width = 84,
+    key = "recipes", label = "Recipes", width = 76,
     headings = { " ", "Recipe", "Sold to vendor", "Sold at auction", "Buy reagents below" },
   },
   {
-    key = "auction", label = "Auction house", width = 128,
+    key = "auction", label = "Auction house", width = 116,
     headings = { " ", "Item", "Lowest price, each", "A vendor pays, each", "Profit" },
+  },
+  { key = "disenchant", label = "Disenchant", width = 92 },
+  { key = "options", label = "Options", width = 76 },
+}
+
+-- The Disenchant tab's two lists, and how each is headed.
+local DE_SUBS = {
+  { key = "auction", label = "From the auction house", width = 170,
+    headings = { " ", "Item", "Lowest price, each", "Disenchanted, each", "Profit" } },
+  { key = "professions", label = "From your professions", width = 170,
+    headings = { " ", "Recipe", "Materials, at auction", "Profit", "Buy reagents below" } },
+}
+
+-- The Options tab: a box each, what it is and what it does. get and set read and keep the
+-- setting; set also makes it so at once.
+local OPTIONS = {
+  {
+    key = "pane", label = "Block in the profession window",
+    note = "The profit lines under Auctionator's, for the selected recipe. Off: only this window shows them.",
+    get = function() return KE.db.opts.pane ~= false end,
+    set = function(on) KE.db.opts.pane = on; KE.Pane.RequestRefresh() end,
+  },
+  {
+    key = "deTooltip", label = "Disenchant value on item tooltips",
+    note = "Adds what an item's disenchanted materials fetch, from a vendor / at auction, to the game's item tooltips.",
+    get = function() return KE.db.opts.deTooltip == true end,
+    set = function(on) KE.db.opts.deTooltip = on end,
+  },
+  {
+    key = "unpriced", label = "List recipes with no price",
+    note = "Recipes nothing could be priced for, at the end of the Recipes list, with the reason.",
+    get = function() return KE.db.opts.includeUnpriced == true end,
+    set = function(on) KE.db.opts.includeUnpriced = on; Panel.offset = 0 end,
+  },
+  {
+    key = "minimap", label = "Minimap button",
+    note = "The coin button on the minimap. Without it, /korwineconomy opens this window.",
+    get = function() return KE.db.opts.minimap ~= false end,
+    set = function(on) KE.db.opts.minimap = on; if Panel.minimap then Panel.minimap:SetShown(on) end end,
+  },
+  {
+    key = "estimates", label = "Estimated vendor prices",
+    note = "Where no merchant price is known, ItemTree's list price with your reputation discount, marked as an estimate.",
+    get = function() return KE.db.opts.estimates ~= false end,
+    set = function(on) KE.db.opts.estimates = on end,
   },
 }
 local COLUMNS = {
@@ -53,6 +98,8 @@ local COLUMNS = {
 Panel.frame = nil -- the report panel
 Panel.minimap = nil -- the button on the minimap
 Panel.items = {} -- the analyses shown, best first
+Panel.deItems = {} -- the recipes whose output can be disenchanted, best first
+Panel.deNone = 0 -- the recipes whose output cannot
 Panel.unpriced = {} -- those with no usable price
 Panel.pending = 0 -- those still waiting for item details
 Panel.offset = 0 -- the first row shown
@@ -93,15 +140,29 @@ local function Names(list)
 end
 
 -- Which tab is shown: the recipes, or the auction house.
+local TAB_KEYS = { recipes = true, auction = true, disenchant = true, options = true }
 function Panel.Tab()
-  local opts = KE.db and KE.db.opts
-  return opts and opts.panelTab == "auction" and "auction" or "recipes"
+  local tab = KE.db and KE.db.opts.panelTab
+  return TAB_KEYS[tab] and tab or "recipes"
 end
 
--- What the list holds on the tab shown.
+-- Which of its two lists the Disenchant tab shows: from the auction house, or your professions.
+function Panel.DeSub()
+  return KE.db and KE.db.opts.deSub == "professions" and "professions" or "auction"
+end
+
+-- What the list holds on the tab shown; the Options tab has none.
 local function Listing()
-  if Panel.Tab() == "auction" then
+  local tab = Panel.Tab()
+  if tab == "auction" then
     return KE.Auction.Rows()
+  elseif tab == "disenchant" then
+    if Panel.DeSub() == "professions" then
+      return Panel.deItems
+    end
+    return KE.Auction.DeRows()
+  elseif tab == "options" then
+    return {}
   end
   return Panel.items
 end
@@ -199,6 +260,7 @@ function Panel.ToggleMinimapButton()
   KE.db.opts.minimap = not shown
   Panel.minimap:SetShown(not shown)
   KE.Print("The minimap button is " .. (shown and "hidden. /korwineconomy minimap shows it again." or "shown."))
+  Panel.Refresh() -- the Options tab has a box for this
 end
 
 ---------------------------------------------------------------------------
@@ -300,11 +362,11 @@ Build = function()
   logo:SetPoint("TOPLEFT", 16, -MARGIN)
   logo:SetTexture(LOGO)
   frame.logo = logo
-  local title = Text(frame, "GameFontHighlightLarge", 300, 18, "LEFT")
+  local title = Text(frame, "GameFontHighlightLarge", 220, 18, "LEFT")
   title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -14)
   title:SetText("KorwinEconomy")
   frame.title = title
-  local version = Text(frame, "GameFontNormalSmall", 300, 14, "LEFT")
+  local version = Text(frame, "GameFontNormalSmall", 220, 14, "LEFT")
   version:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -34)
   version:SetText("v" .. KE.VERSION)
   version:SetTextColor(0.8, 0.8, 0.8, 1)
@@ -328,16 +390,6 @@ Build = function()
     right = right - definition.width - 6
   end
 
-  -- under the tabs, on the recipes tab: whether the block is in the profession window
-  frame.paneBox = CheckBox(frame)
-  frame.paneBox:SetPoint("TOPRIGHT", -16, -(MARGIN + 36))
-  frame.paneBox:SetScript("OnClick", function(box)
-    KE.db.opts.pane = box:GetChecked() and true or false
-    KE.Pane.RequestRefresh()
-  end)
-  frame.paneLabel = Text(frame, "GameFontNormalSmall", 200, 22, "RIGHT")
-  frame.paneLabel:SetPoint("RIGHT", frame.paneBox, "LEFT", -4, 0)
-  frame.paneLabel:SetText("Block in the profession window")
 
   -- what the list draws on, and what became of the last read or scan
   frame.status = Text(frame, "GameFontNormalSmall", WIDTH - 40, 26, "LEFT")
@@ -377,16 +429,49 @@ Build = function()
     Panel.Refresh()
   end)
 
-  frame.unpriced = CheckBox(frame)
-  frame.unpriced:SetPoint("TOPLEFT", x + 104, -(BAND + 35))
-  frame.unpriced:SetScript("OnClick", function(box)
-    KE.db.opts.includeUnpriced = box:GetChecked() and true or false
-    Panel.offset = 0
-    Panel.Refresh()
+  -- the Disenchant tab's row: a button for each of its two lists, then the look at prices again
+  frame.subtabs = {}
+  local subX = 16
+  for _, sub in ipairs(DE_SUBS) do
+    local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    button:SetSize(sub.width, 24)
+    button:SetPoint("TOPLEFT", subX, -(BAND + 34))
+    button:SetText(sub.label)
+    button:SetScript("OnClick", function()
+      Panel.ShowDisenchant(sub.key)
+    end)
+    frame.subtabs[sub.key] = button
+    subX = subX + sub.width + 6
+  end
+  frame.deReread = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  frame.deReread:SetSize(180, 24)
+  frame.deReread:SetPoint("TOPLEFT", subX + 10, -(BAND + 34))
+  frame.deReread:SetText("Look through prices again")
+  frame.deReread:SetScript("OnClick", function()
+    KE.Auction.Read()
   end)
-  frame.unpricedLabel = Text(frame, "GameFontNormalSmall", 150, 22, "LEFT")
-  frame.unpricedLabel:SetPoint("LEFT", frame.unpriced, "RIGHT", 4, 0)
-  frame.unpricedLabel:SetText("Also those with no price")
+
+  -- the Options tab: a box, its name, and a line on what it does, for each setting
+  frame.options = {}
+  for index, option in ipairs(OPTIONS) do
+    local top = -(BAND + 8 + (index - 1) * 46)
+    local box = CheckBox(frame)
+    box:SetPoint("TOPLEFT", 20, top)
+    box:SetScript("OnClick", function(box)
+      option.set(box:GetChecked() and true or false)
+      Panel.Refresh()
+    end)
+    local label = Text(frame, "GameFontNormal", 600, 22, "LEFT")
+    label:SetPoint("LEFT", box, "RIGHT", 6, 0)
+    label:SetText(option.label)
+    local note = Text(frame, "GameFontNormalSmall", WIDTH - 90, 16, "LEFT")
+    note:SetPoint("TOPLEFT", 48, top - 22)
+    note:SetText(option.note)
+    note:SetTextColor(0.75, 0.75, 0.75, 1)
+    frame.options[option.key] = { box = box, label = label, note = note, option = option }
+  end
+  -- the old names of two of them, which other code and the tests know them by
+  frame.paneBox, frame.unpriced = frame.options.pane.box, frame.options.unpriced.box
 
   -- the auction house tab's row: read Auctionator's prices again, and where they come from
   frame.reread = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -503,7 +588,8 @@ function Panel.ApplyTab()
     return
   end
   local tab = Panel.Tab()
-  local recipes = tab ~= "auction"
+  local recipes, auction, options = tab == "recipes", tab == "auction", tab == "options"
+  local disenchant, sub = tab == "disenchant", Panel.DeSub()
   for index, definition in ipairs(TABS) do
     local button = frame.tabs[definition.key]
     if definition.key == tab then
@@ -517,28 +603,53 @@ function Panel.ApplyTab()
     button:SetShown(recipes)
   end
   frame.refresh:SetShown(recipes)
-  frame.unpriced:SetShown(recipes)
-  frame.unpricedLabel:SetShown(recipes)
-  frame.paneBox:SetShown(recipes)
-  frame.paneLabel:SetShown(recipes)
-  frame.reread:SetShown(not recipes)
-  frame.auctionNote:SetShown(not recipes)
-  local headings = TABS[recipes and 1 or 2].headings
+  frame.reread:SetShown(auction)
+  frame.auctionNote:SetShown(auction)
+  for key, button in pairs(frame.subtabs) do
+    button:SetShown(disenchant)
+    if key == sub then
+      button:LockHighlight()
+    else
+      button:UnlockHighlight()
+    end
+  end
+  frame.deReread:SetShown(disenchant and sub == "auction")
+  for _, widgets in pairs(frame.options) do
+    widgets.box:SetShown(options)
+    widgets.label:SetShown(options)
+    widgets.note:SetShown(options)
+  end
+  -- the list and its foot are for the two lists, not the options
+  frame.page:SetShown(not options)
+  frame.up:SetShown(not options)
+  frame.down:SetShown(not options)
+  local headings = TABS[auction and 2 or 1].headings
+  if disenchant then
+    headings = DE_SUBS[sub == "professions" and 2 or 1].headings
+  end
   for index, heading in ipairs(frame.headings) do
     heading:SetText(headings[index])
+    heading:SetShown(not options)
   end
 end
 
 function Panel.ShowTab(key)
-  KE.db.opts.panelTab = key == "auction" and "auction" or "recipes"
+  KE.db.opts.panelTab = TAB_KEYS[key] and key or "recipes"
   Panel.offset = 0
   if Panel.frame then
     Panel.ApplyTab()
     Panel.Refresh()
   end
-  if KE.db.opts.panelTab == "auction" then
+  local tab = KE.db.opts.panelTab
+  if tab == "auction" or tab == "disenchant" and Panel.DeSub() == "auction" then
     KE.Auction.ReadIfStale() -- Auctionator's prices, looked through when first wanted or changed
   end
+end
+
+-- The Disenchant tab, on one of its two lists.
+function Panel.ShowDisenchant(sub)
+  KE.db.opts.deSub = sub == "professions" and "professions" or "auction"
+  Panel.ShowTab("disenchant")
 end
 
 ---------------------------------------------------------------------------
@@ -592,18 +703,52 @@ local function UpdateRecipes(frame)
     frame.read:SetText("All professions read")
     frame.read:Disable()
   end
-  frame.unpriced:SetChecked(KE.db.opts.includeUnpriced == true)
-  frame.paneBox:SetChecked(KE.db.opts.pane ~= false)
-
   local hint = {}
   if Panel.pending > 0 then
     hint[#hint + 1] = string.format("Waiting for the details of %d recipe%s...", Panel.pending, Panel.pending == 1 and "" or "s")
   end
   if #Panel.unpriced > 0 and not KE.db.opts.includeUnpriced then
-    hint[#hint + 1] = string.format("%d recipe%s with no usable price.", #Panel.unpriced, #Panel.unpriced == 1 and "" or "s")
+    hint[#hint + 1] = string.format("%d recipe%s with no usable price (Options lists them).", #Panel.unpriced, #Panel.unpriced == 1 and "" or "s")
   end
   hint[#hint + 1] = "Click a recipe to open it in the profession window; hover for the breakdown. The wheel and the buttons scroll."
   frame.hint:SetText(table.concat(hint, " "))
+end
+
+-- The Disenchant tab: on its auction house list, what became of the reading; on its professions
+-- list, how many recipes make something that can be disenchanted.
+local function UpdateDisenchant(frame)
+  if Panel.DeSub() == "auction" then
+    frame.status:SetText(KE.Auction.DeStatus())
+    if KE.Auction.Busy() then
+      frame.deReread:Disable()
+    else
+      frame.deReread:Enable()
+    end
+    frame.hint:SetText("Disenchanted is what an item's materials fetch at auction after the cut, on average. With the auction house open, click an item to count its listings.")
+    return
+  end
+  local count = #Panel.deItems
+  if count == 0 and Panel.pending == 0 then
+    frame.status:SetText("None of your known recipes makes anything that can be disenchanted. Tailors, blacksmiths, leatherworkers and engineers make green and blue gear that can.")
+  else
+    frame.status:SetText(string.format("%d recipe%s make%s something that can be disenchanted; %d make%s nothing that can.",
+      count, count == 1 and "" or "s", count == 1 and "s" or "", Panel.deNone, Panel.deNone == 1 and "s" or ""))
+  end
+  local hint = {}
+  if Panel.pending > 0 then
+    hint[#hint + 1] = string.format("Waiting for the details of %d recipe%s...", Panel.pending, Panel.pending == 1 and "" or "s")
+  end
+  hint[#hint + 1] = "Profit is the materials of one craft, disenchanted and sold at auction, less what the craft costs."
+  frame.hint:SetText(table.concat(hint, " "))
+end
+
+-- The Options tab: each box as its setting is.
+local function UpdateOptions(frame)
+  for _, widgets in pairs(frame.options) do
+    widgets.box:SetChecked(widgets.option.get())
+  end
+  frame.status:SetText("Settings, kept for every character on this account.")
+  frame.hint:SetText("")
 end
 
 -- Puts the tab's list on the rows and the state on the buttons.
@@ -629,6 +774,24 @@ function Panel.Update()
         row.vendor:SetText(KE.Money.Format(entry.price))
         row.auction:SetText(KE.Money.Format(entry.vendor))
         row.buy:SetText(Panel.DealText(entry))
+      elseif tab == "disenchant" and Panel.DeSub() == "auction" then
+        -- an item listed: what it costs, what its materials fetch disenchanted, the difference
+        row.kind = "deal"
+        row.name:SetText(entry.link or entry.name)
+        row.vendor:SetText(KE.Money.Format(entry.price))
+        row.auction:SetText(KE.Money.Format(entry.deValue))
+        row.buy:SetText(Panel.DeDealText(entry))
+      elseif tab == "disenchant" then
+        -- a recipe: what one craft's materials fetch disenchanted, the profit, what to pay below
+        row.kind = "recipe"
+        row.name:SetText(string.format("%s x%d %s(%s)|r", entry.output.link or entry.name, entry.quantity, DIM, entry.profession or "?"))
+        row.vendor:SetText(entry.deRevenue and KE.Money.Format(entry.deRevenue) or NONE)
+        row.auction:SetText(ProfitText(entry.deProfit))
+        if entry.unpriced then
+          row.buy:SetText(DIM .. entry.reason .. "|r")
+        else
+          row.buy:SetText(KE.Report.BuyBelowText(entry, "breakEvenDE", 2))
+        end
       else
         row.kind = "recipe"
         row.name:SetText(string.format("%s x%d %s(%s)|r", entry.output.link or entry.name, entry.quantity, DIM, entry.profession or "?"))
@@ -637,7 +800,7 @@ function Panel.Update()
         if entry.unpriced then
           row.buy:SetText(DIM .. entry.reason .. "|r")
         else
-          row.buy:SetText(KE.Report.BuyBelowText(entry, Mode() == "ah" and "breakEvenAH" or "breakEvenVendor", 2))
+          row.buy:SetText(KE.Report.BuyBelowText(entry, KE.Report.BreakEvenField(KE.Report.Field(Mode())), 2))
         end
       end
       row:Show()
@@ -649,6 +812,10 @@ function Panel.Update()
 
   if tab == "auction" then
     UpdateAuction(frame)
+  elseif tab == "disenchant" then
+    UpdateDisenchant(frame)
+  elseif tab == "options" then
+    UpdateOptions(frame)
   else
     UpdateRecipes(frame)
   end
@@ -673,11 +840,14 @@ function Panel.Refresh(attempt)
   if not frame or not frame:IsShown() then
     return
   end
-  if Panel.Tab() == "auction" then
+  local tab = Panel.Tab()
+  local forDisenchant = tab == "disenchant" and Panel.DeSub() == "professions"
+  if tab ~= "recipes" and not forDisenchant then
     Panel.Update()
     return
   end
-  local field = KE.Report.Field(Mode())
+  local field = forDisenchant and "deProfit" or KE.Report.Field(Mode())
+  local none = 0 -- for disenchanting: the recipes whose output cannot be
   local ranked, unpriced, pending = {}, {}, 0
   for _, entry in ipairs(KE.Recipe.Known()) do
     local result = KE.Recipe.Analyze(entry.recipeID)
@@ -688,9 +858,11 @@ function Panel.Refresh(attempt)
         pending = pending + 1
       elseif KE.Report.Figure(result, field) then
         ranked[#ranked + 1] = result
+      elseif forDisenchant and not result.disenchant then
+        none = none + 1
       else
         result.unpriced = true
-        result.reason = KE.Report.Unpriced(result)
+        result.reason = KE.Report.Unpriced(result, field)
         unpriced[#unpriced + 1] = result
       end
     end
@@ -707,7 +879,11 @@ function Panel.Refresh(attempt)
       ranked[#ranked + 1] = result
     end
   end
-  Panel.items, Panel.unpriced, Panel.pending = ranked, unpriced, pending
+  if forDisenchant then
+    Panel.deItems, Panel.deNone, Panel.unpriced, Panel.pending = ranked, none, unpriced, pending
+  else
+    Panel.items, Panel.unpriced, Panel.pending = ranked, unpriced, pending
+  end
   Panel.Update()
 
   -- Details of items the client has not seen this session arrive a moment later.
@@ -757,6 +933,20 @@ function Panel.DealText(entry)
   return string.format("%s each  %slowest only, %s|r", KE.Money.SignedColored(entry.gain), DIM, KE.Auction.AgeText(entry.age))
 end
 
+-- The profit column of the Disenchant tab's auction list: all of them once counted against what
+-- the materials fetch; one at Auctionator's lowest price until then.
+function Panel.DeDealText(entry)
+  local check = KE.Auction.checked[entry.itemID]
+  if check and check.deUnits then
+    if check.deUnits > 0 then
+      return string.format("%s for %d%s  %scounted %s|r", KE.Money.SignedColored(check.deProfit), check.deUnits,
+        check.dePartial and "+" or "", DIM, date("%H:%M", check.time))
+    end
+    return string.format("%snone under now (counted %s)|r", DIM, date("%H:%M", check.time))
+  end
+  return string.format("%s each  %slowest only, %s|r", KE.Money.SignedColored(entry.deGain), DIM, KE.Auction.AgeText(entry.age))
+end
+
 -- An item from the auction house on a tooltip: the item itself, then the figures.
 function Panel.DealTooltip(entry, anchor)
   if not entry then
@@ -765,7 +955,14 @@ function Panel.DealTooltip(entry, anchor)
   local tooltip = GameTooltip
   tooltip:SetOwner(anchor, "ANCHOR_RIGHT")
   if entry.link then
-    tooltip:SetHyperlink(entry.link)
+    -- the item tooltip option adds its own disenchant line; this tooltip has the whole breakdown
+    if KE.Disenchant then
+      KE.Disenchant.quiet = true
+    end
+    pcall(tooltip.SetHyperlink, tooltip, entry.link)
+    if KE.Disenchant then
+      KE.Disenchant.quiet = false
+    end
   else
     tooltip:SetText(entry.name, 1, 1, 1)
   end
@@ -789,6 +986,10 @@ function Panel.DealTooltip(entry, anchor)
     tooltip:AddLine("How many are under a vendor's price is counted once the listings are seen:", grey, grey, grey)
     tooltip:AddLine("with the auction house open, click to have Auctionator list them.", grey, grey, grey)
   end
+  local disenchant = KE.Disenchant and KE.Disenchant.Value(entry.itemID)
+  if disenchant then
+    KE.Disenchant.AddToTooltip(tooltip, disenchant, 1, "Disenchanted, one")
+  end
   if entry.profit <= 0 and not (check and check.units > 0) then
     tooltip:AddLine("Not under a vendor's price: one of the closest.", grey, grey, grey)
   end
@@ -800,6 +1001,12 @@ function Panel.Open()
   Panel.notice = nil
   Panel.frame:Show()
   Panel.Refresh()
+  -- the lists from Auctionator's prices are read again when out of date (in 1.0.x they were not:
+  -- reopening the window showed the last reading, however old)
+  local tab = Panel.Tab()
+  if tab == "auction" or tab == "disenchant" and Panel.DeSub() == "auction" then
+    KE.Auction.ReadIfStale()
+  end
 end
 
 function Panel.Close()

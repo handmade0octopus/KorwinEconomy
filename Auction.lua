@@ -26,6 +26,8 @@ KE.Auction = Auction
 Auction.state = "idle" -- idle, reading, done, unavailable
 Auction.deals = {} -- seen under what a vendor pays, the best first
 Auction.closest = {} -- the five nearest to that, shown when nothing is
+Auction.deDeals = {} -- seen under what their materials fetch disenchanted, the best first
+Auction.deClosest = {} -- the five nearest to that, shown when nothing is
 Auction.pending = 0 -- items whose details the client has not given yet
 Auction.total = 0 -- items Auctionator has a price for
 Auction.message = nil -- what became of the last reading
@@ -129,6 +131,7 @@ end
 function Auction.Forget()
   Auction.token = Auction.token + 1
   Auction.state, Auction.deals, Auction.closest = "idle", {}, {}
+  Auction.deDeals, Auction.deClosest = {}, {}
   Auction.pending, Auction.total, Auction.message, Auction.readAt = 0, 0, nil, nil
   Auction.stale, Auction.ticks, Auction.entries, Auction.ids = true, 0, nil, nil
   Auction.checked, Auction.asked = {}, {}
@@ -183,7 +186,76 @@ local function Rank(entries)
   for index = 1, math.min(CLOSEST, #near) do
     closest[index] = near[index]
   end
+  local deDeals, deClosest = Auction.RankDisenchant(entries)
+  return deals, closest, deDeals, deClosest
+end
+
+-- The same, against what an item's materials fetch at auction disenchanted (its deValue): the
+-- items listed under it, the most to make first, or the five nearest to it.
+function Auction.RankDisenchant(entries)
+  local deals, near = {}, {}
+  for _, entry in ipairs(entries) do
+    local value = entry.disenchant and entry.disenchant.auction
+    if value and value > 0 then
+      local check = Auction.checked[entry.itemID]
+      entry.deValue = value
+      entry.deGain = value - entry.price
+      entry.deProfit = check and check.deProfit or math.max(0, entry.deGain)
+      if check and check.deUnits then
+        if check.deUnits > 0 then
+          deals[#deals + 1] = entry
+        elseif check.lowest then
+          near[#near + 1] = entry
+        end
+      elseif entry.deGain > 0 then
+        deals[#deals + 1] = entry
+      else
+        near[#near + 1] = entry
+      end
+    end
+  end
+  table.sort(deals, function(first, second)
+    if first.deProfit ~= second.deProfit then
+      return first.deProfit > second.deProfit
+    end
+    return first.deGain > second.deGain
+  end)
+  table.sort(near, function(first, second)
+    local a, b = first.price / first.deValue, second.price / second.deValue
+    if a ~= b then
+      return a < b
+    end
+    return first.deGain > second.deGain
+  end)
+  local closest = {}
+  for index = 1, math.min(CLOSEST, #near) do
+    closest[index] = near[index]
+  end
   return deals, closest
+end
+
+-- What the Disenchant tab lists: what is under its disenchant value, or with none the closest.
+function Auction.DeRows()
+  if #Auction.deDeals > 0 then
+    return Auction.deDeals
+  end
+  return Auction.deClosest
+end
+
+-- One line on it, for the Disenchant tab.
+function Auction.DeStatus()
+  if Auction.state ~= "done" then
+    return Auction.Status()
+  end
+  local text
+  if #Auction.deDeals > 0 then
+    text = string.format("%d item%s listed under what their materials fetch disenchanted.", #Auction.deDeals, #Auction.deDeals == 1 and "" or "s")
+  elseif #Auction.deClosest > 0 then
+    text = "Nothing listed under what its materials fetch disenchanted, so the closest few are shown."
+  else
+    text = "Auctionator has prices for nothing that can be disenchanted."
+  end
+  return text .. "  (" .. tostring(date("%H:%M", Auction.readAt or time())) .. ")"
 end
 
 -- One item: an entry if it has an auction price and a vendor buys it; false if it has not;
@@ -207,13 +279,15 @@ local function Look(prices, itemID)
     itemID = itemID, name = item.name, link = item.link,
     seenPrice = price, price = price, vendor = item.sellPrice, gain = item.sellPrice - price,
     age = KE.Prices.AuctionAge(itemID), quantity = ok and available or nil,
+    -- what its materials fetch at auction, disenchanted; nil for what cannot be disenchanted
+    disenchant = KE.Disenchant and KE.Disenchant.Value(itemID) or nil,
   }
 end
 
 local function Finish()
   Auction.state, Auction.readAt, Auction.stale = "done", time(), false
-  local deals, closest = Rank(Auction.entries)
-  Auction.deals, Auction.closest = deals, closest
+  local deals, closest, deDeals, deClosest = Rank(Auction.entries)
+  Auction.deals, Auction.closest, Auction.deDeals, Auction.deClosest = deals, closest, deDeals, deClosest
   local text
   if #deals > 0 then
     text = string.format("%d item%s under what a vendor pays.", #deals, #deals == 1 and "" or "s")
@@ -320,9 +394,15 @@ function Auction.Read()
   return true
 end
 
--- Read when asked for and out of date: on showing the tab, after Auctionator's prices change.
+-- How old a reading may be before it is out of date anyway: Auctionator's own searches change
+-- prices without telling its callers, and other players buy and list.
+Auction.MAX_AGE = 300
+
+-- Read when asked for and out of date: on showing the tab or the window, after Auctionator's
+-- prices change, or when the last reading is more than five minutes old.
 function Auction.ReadIfStale()
-  if Auction.stale and not Auction.Busy() then
+  local old = not Auction.readAt or time() - Auction.readAt > Auction.MAX_AGE
+  if (Auction.stale or old) and not Auction.Busy() then
     Auction.Read()
   end
 end
@@ -331,7 +411,8 @@ end
 function Auction.PricesChanged()
   Auction.stale = true
   local panel = KE.Panel.frame
-  if panel and panel:IsShown() and KE.Panel.Tab() == "auction" then
+  local tab = KE.Panel.Tab()
+  if panel and panel:IsShown() and (tab == "auction" or tab == "disenchant" and KE.Panel.DeSub() == "auction") then
     Auction.Read()
   end
 end
@@ -374,6 +455,12 @@ local function Record(itemID, listings, full)
   end
   local check = Auction.Tally(item.sellPrice, listings, full)
   Auction.checked[itemID] = check
+  -- and against what its materials fetch disenchanted, when it can be
+  local disenchant = KE.Disenchant and KE.Disenchant.Value(itemID)
+  if disenchant and disenchant.auction and disenchant.auction > 0 then
+    local de = Auction.Tally(disenchant.auction, listings, full)
+    check.deUnits, check.deProfit, check.dePartial = de.units, de.profit, de.partial
+  end
   local text
   if check.units > 0 then
     text = string.format("%s: %s%d listed under what a vendor pays; %s if all are bought and sold to a vendor.",
@@ -384,13 +471,17 @@ local function Record(itemID, listings, full)
   else
     text = item.name .. ": nothing listed now."
   end
+  if check.deUnits and check.deUnits > 0 then
+    text = text .. string.format(" Disenchanted: %s%d under what the materials fetch, %s if all are bought.",
+      check.dePartial and "at least " or "", check.deUnits, KE.Money.Signed(check.deProfit))
+  end
   KE.Log("listings: %s", text)
   if Auction.asked[itemID] then
     Auction.asked[itemID] = nil
     KE.Print(text)
   end
   if Auction.state == "done" and Auction.entries then
-    Auction.deals, Auction.closest = Rank(Auction.entries)
+    Auction.deals, Auction.closest, Auction.deDeals, Auction.deClosest = Rank(Auction.entries)
   end
   KE.Panel.Refresh()
 end

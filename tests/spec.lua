@@ -1524,21 +1524,26 @@ test("the scroll buttons wear the client's own page arrows, and carry no text", 
   equals(GameTooltip.shown, false, "gone again")
 end)
 
-test("the panel has two tabs, and each shows what is its own", function()
+test("the panel has four tabs, and each shows what is its own", function()
   local panel = PanelWithBoth()
   equals(KE.Panel.Tab(), "recipes", "the recipes to begin with")
   equals(panel.tabs.recipes.locked, true, "the tab marked")
   equals(panel.reread:IsShown(), false, "no auction button on the recipes")
   equals(panel.auctionNote:IsShown(), false, "nor its note")
   equals(panel.read:IsShown(), true, "their read button")
-  equals(panel.paneBox:IsShown(), true, "and their box")
+  equals(panel.modes.de, nil, "three rankings: disenchanting has a tab of its own")
+  equals(panel.subtabs.auction:IsShown(), false, "the Disenchant tab's buttons not here")
+  equals(panel.paneBox:IsShown(), false, "the settings are on the Options tab")
   within(panel.headings[2]:GetText(), "Recipe", "their headings")
-  -- the right of the top band holds the tabs over the box, clear of the close button and of the name
+  -- the right of the top band holds the three tabs, clear of the close button and of the name
   local panelLeft = panel:Position()
-  near(panel.tabs.auction:Position() + 128, panelLeft + 760 - 44, "the tabs end clear of the close button")
-  near(panel.tabs.recipes:Position() + 84 + 6, panel.tabs.auction:Position(), "and sit side by side")
-  equals(panel.paneLabel:Position() > panel.title:Position() + 300, true, "the box's label clear of the name")
-  equals(panel.paneBox:Position() - panel.tabs.auction:Position() > 0, true, "and under the tabs")
+  near(panel.tabs.options:Position() + 76, panelLeft + 760 - 44, "the tabs end clear of the close button")
+  near(panel.tabs.disenchant:Position() + 92 + 6, panel.tabs.options:Position(), "and sit side by side")
+  near(panel.tabs.auction:Position() + 116 + 6, panel.tabs.disenchant:Position(), "all four")
+  near(panel.tabs.recipes:Position() + 76 + 6, panel.tabs.auction:Position(), "in order")
+  equals(panel.tabs.recipes:Position() > panel.title:Position() + 220, true, "clear of the name")
+  -- the row of buttons fits: the refresh ends inside the panel
+  equals(panel.refresh:Position() + 76 < panelLeft + 760 - 16, true, "the refresh inside the panel")
   -- over to the auction house
   M.Click(panel.tabs.auction)
   equals(KE.db.opts.panelTab, "auction", "kept")
@@ -1547,8 +1552,6 @@ test("the panel has two tabs, and each shows what is its own", function()
   equals(panel.read:IsShown(), false, "the read button gone")
   equals(panel.modes.vendor:IsShown(), false, "the sort buttons")
   equals(panel.refresh:IsShown(), false, "the refresh")
-  equals(panel.unpriced:IsShown(), false, "the box for those with no price")
-  equals(panel.paneBox:IsShown(), false, "the box for the profession window")
   equals(panel.reread:IsShown(), true, "the button to look again there")
   equals(panel.auctionNote:IsShown(), true, "and where the prices come from")
   within(panel.auctionNote:GetText(), "Nothing is asked of the auction house", "said plainly")
@@ -1569,6 +1572,21 @@ test("the panel has two tabs, and each shows what is its own", function()
   equals(KE.db.opts.panelTab, "recipes", "kept")
   equals(KE.Panel.frame.read:IsShown(), true, "the read button back")
   equals(KE.Panel.frame.reread:IsShown(), false, "the auction button gone")
+  -- and the Options tab: the settings, no list
+  M.Click(KE.Panel.frame.tabs.options)
+  local frame = KE.Panel.frame
+  equals(frame.tabs.options.locked, true, "marked")
+  equals(frame.paneBox:IsShown(), true, "the box for the profession window")
+  equals(frame.options.deTooltip.box:IsShown(), true, "the one for item tooltips")
+  equals(frame.read:IsShown(), false, "no read button")
+  equals(frame.rows[1]:IsShown(), false, "no rows")
+  equals(frame.headings[2]:IsShown(), false, "no headings")
+  equals(frame.up:IsShown(), false, "no arrows")
+  equals(frame.page:IsShown(), false, "no count")
+  within(frame.status:GetText(), "Settings", "it says what it is")
+  M.Click(frame.tabs.recipes)
+  equals(frame.headings[2]:IsShown(), true, "the headings back on the recipes")
+  equals(frame.up:IsShown(), true, "and the arrows")
   within(KE.Panel.frame.rows[1].name:GetText(), "[Stonescale Oil]", "the recipes as they were")
 end)
 
@@ -1583,15 +1601,18 @@ test("a box in the panel turns the block in the profession window off, and on", 
   equals(KE.Pane.block:IsShown(), true, "the block is in the profession window")
   KE.Panel.Open()
   local panel = KE.Panel.frame
+  M.Click(panel.tabs.options)
   equals(panel.paneBox:GetChecked(), true, "the box is ticked")
-  within(panel.paneLabel:GetText(), "Block in the profession window", "and says what it is for")
+  within(panel.options.pane.label:GetText(), "Block in the profession window", "and says what it is for")
   -- unticked: the block goes, and the panel alone has the figures
   M.Click(panel.paneBox)
   equals(KE.db.opts.pane, false, "kept")
   M.RunTimers()
   equals(KE.Pane.block:IsShown(), false, "the block is gone")
+  M.Click(panel.tabs.recipes)
   within(panel.rows[1].name:GetText(), "[Stonescale Oil]", "the panel still has them")
   equals(panel.rows[1].vendor:GetText(), "|cff1eff10+94c|r", "with the figure")
+  M.Click(panel.tabs.options)
   M.Click(panel.paneBox)
   equals(KE.db.opts.pane, true, "and back")
   M.RunTimers()
@@ -1614,7 +1635,7 @@ test("the buttons change what the list ranks by, and what it lists", function()
   within(panel.rows[2].name:GetText(), "[Minor Healing Potion]", "then the potion")
   equals(panel.rows[2].vendor:GetText(), "|cffff1919-26c|r", "a loss, in red")
   equals(panel.rows[3]:IsShown(), false, "the cloth has no vendor figure")
-  within(panel.hint:GetText(), "1 recipe with no usable price.", "and is counted")
+  within(panel.hint:GetText(), "1 recipe with no usable price", "and is counted")
 
   M.Click(panel.modes.ah)
   equals(KE.db.opts.panelMode, "ah", "kept")
@@ -1624,7 +1645,7 @@ test("the buttons change what the list ranks by, and what it lists", function()
   equals(panel.rows[1].vendor:GetText(), "|cff808080none|r", "which no vendor has a figure for")
   equals(panel.rows[1].buy:GetText(), "", "and nothing bought at auction, so nothing to pay below")
   equals(panel.rows[3]:IsShown(), false, "the potion has no auction figure")
-  within(panel.hint:GetText(), "1 recipe with no usable price.", "and is counted")
+  within(panel.hint:GetText(), "1 recipe with no usable price", "and is counted")
 
   M.Click(panel.modes.best)
   within(panel.rows[1].name:GetText(), "[Bolt of Cloth]", "the cloth first by the better profit")
@@ -2024,6 +2045,323 @@ test("listings of an item that is no commodity are counted by their buyout", fun
   equals(M.auctionHouseCalls, 0, "no query sent")
 end)
 
+---------------------------------------------------------------------------
+-- disenchanting
+---------------------------------------------------------------------------
+
+-- The materials, as the client has them: every one sells to a vendor for 1c.
+local DE_MATERIALS = {
+  [10940] = "Strange Dust", [10939] = "Greater Magic Essence", [10978] = "Small Glimmering Shard",
+  [10998] = "Lesser Astral Essence", [11138] = "Small Glowing Shard", [20725] = "Nexus Crystal",
+}
+for id, name in pairs(DE_MATERIALS) do
+  M.DefineItem(id, name, 1)
+end
+-- a green cloak of item level 20, a green sword of 25, a blue ring of 33, a purple of 62
+M.DefineItem(90100, "Bright Cloak", 150, false, { quality = 2, itemLevel = 20, classID = 4 })
+M.DefineItem(90101, "Forester's Blade", 300, false, { quality = 2, itemLevel = 25, classID = 2 })
+M.DefineItem(90102, "Glowing Ring", 500, false, { quality = 3, itemLevel = 33, classID = 4 })
+M.DefineItem(90103, "Purple Helm", 9000, false, { quality = 4, itemLevel = 62, classID = 4 })
+M.DefineItem(90104, "White Shirt", 20, false, { quality = 1, itemLevel = 20, classID = 4 })
+M.recipes[70100] = { name = "Bright Cloak", schematic = M.Schematic(70100, "Bright Cloak", 90100, 1, 3372, 1) }
+
+local function IDsOf(outcomes)
+  local parts = {}
+  for _, outcome in ipairs(outcomes or {}) do
+    parts[#parts + 1] = string.format("%d %.3f x%.1f", outcome.itemID, outcome.chance, outcome.count)
+  end
+  return table.concat(parts, ", ")
+end
+
+test("what an item disenchants into, by its quality, level and kind", function()
+  equals(IDsOf(KE.Disenchant.Outcomes(4, 2, 20)), "10940 0.750 x2.5, 10939 0.200 x1.5, 10978 0.050 x1.0",
+    "green armour of 20: dust mostly, Greater Magic Essence, now and then a shard")
+  equals(IDsOf(KE.Disenchant.Outcomes(2, 2, 20)), "10940 0.200 x2.5, 10939 0.750 x1.5, 10978 0.050 x1.0",
+    "a green weapon of 20: the dust and essence chances the other way round")
+  equals(IDsOf(KE.Disenchant.Outcomes(4, 2, 25)), "10940 0.750 x5.0, 10998 0.150 x1.5, 10978 0.100 x1.0",
+    "green armour of 25: Lesser Astral Essence")
+  equals(IDsOf(KE.Disenchant.Outcomes(2, 2, 25)), "10940 0.150 x5.0, 10939 0.750 x1.5, 10978 0.100 x1.0",
+    "a green weapon of 25: Greater Magic Essence on Forever, not astral")
+  equals(IDsOf(KE.Disenchant.Outcomes(4, 3, 33)), "11138 1.000 x1.0", "a blue of 33: one Small Glowing Shard")
+  equals(IDsOf(KE.Disenchant.Outcomes(4, 4, 62)), "20725 1.000 x1.5", "a purple of 62: one or two Nexus Crystals")
+  equals(KE.Disenchant.Outcomes(4, 1, 20), nil, "a white item: nothing")
+  equals(KE.Disenchant.Outcomes(7, 2, 20), nil, "a green trade good: nothing")
+  equals(KE.Disenchant.Outcomes(4, 2, 4), nil, "a green below level 5: nothing")
+  equals(KE.Disenchant.Outcomes(4, 4, 30), nil, "a purple below 40: no band, nothing guessed")
+  equals(IDsOf(KE.Disenchant.Outcomes(2, 2, 70)), "16204 0.220 x3.5, 16203 0.750 x2.5, 14344 0.030 x1.0",
+    "above the table: its last band")
+end)
+
+test("a disenchant's worth: its materials sold to a vendor, and at auction after the cut", function()
+  Fresh()
+  M.auction[10940], M.auction[10939], M.auction[10978] = 30, 100, 200
+  local value = KE.Disenchant.Value(90100)
+  -- 0.75 x 2.5 + 0.20 x 1.5 + 0.05 x 1, at 1c each
+  near(value.vendor, 2.225, "to a vendor: the materials' 1c each")
+  -- (0.75 x 2.5 x 30 + 0.20 x 1.5 x 100 + 0.05 x 200) x 0.95
+  near(value.auction, 96.25 * 0.95, "at auction, after the 5% cut")
+  equals(value.unpriced, 0, "every material priced")
+  equals(KE.Disenchant.Text(value), "2c / 91c", "vendor / auction")
+  equals(KE.Disenchant.Text(value, 2), "4c / 1s 83c", "and for two")
+  -- a material without an auction price counts as nothing, and says so
+  M.auction[10978] = nil
+  value = KE.Disenchant.Value(90100)
+  equals(value.unpriced, 1, "one unpriced")
+  within(KE.Disenchant.Text(value), "at least", "so the auction value is a least")
+  -- none priced: no auction value at all
+  M.auction = {}
+  equals(KE.Disenchant.Text(KE.Disenchant.Value(90100)), "2c / ?", "a question mark")
+  -- things that are not disenchanted show nothing
+  equals(KE.Disenchant.Value(90104), nil, "a white shirt")
+  equals(KE.Disenchant.Value(3372), nil, "a vial")
+  equals(KE.Disenchant.Value(13423), nil, "an oil")
+  -- an item the game refuses, as ItemTree knows it
+  ItemTreeAPI.NoDisenchant = function(itemID) return itemID == 90100 end
+  equals(KE.Disenchant.Value(90100), nil, "refused by the game")
+  ItemTreeAPI.NoDisenchant = nil
+  equals(KE.Disenchant.Value(90100) ~= nil, true, "and with no word from ItemTree, judged by the table")
+  -- a material whose details have not come: no vendor value yet
+  M.items[10939].lazy = true
+  KE.Recipe.ForgetItemDetails()
+  value = KE.Disenchant.Value(90100)
+  equals(value.pending, true, "waiting")
+  equals(value.vendor, nil, "no vendor value yet")
+  M.LoadLazyItems()
+end)
+
+test("the profession window shows a disenchant line only for what can be disenchanted", function()
+  local form, block = PaneWith(70100)
+  M.auction[10940], M.auction[10939], M.auction[10978] = 30, 100, 200
+  Select(form, 70100)
+  -- the cloak's vial comes from a vendor, so there is no buy-below line: the disenchant line is the second
+  equals(block.lines[2]:IsShown(), true, "a line for the cloak")
+  equals(block.lines[2]:GetText(), "Disenchant: 2c / 91c", "its materials to a vendor / at auction")
+  equals(block.lines[3]:IsShown(), false, "and no more")
+  equals(block:GetHeight(), 28, "the block two lines high")
+  block.scripts.OnEnter(block)
+  within(GameTooltip:Text(), "Materials sold to a vendor", "the tooltip has the breakdown")
+  within(GameTooltip:Text(), "75% Strange Dust x2.5", "with each material")
+  within(GameTooltip:Text(), "An average over many disenchants", "and says it is an average")
+  block.scripts.OnLeave(block)
+  -- the oil cannot be disenchanted: no line, nothing in the tooltip
+  Select(form, 3471)
+  equals(block.lines[3]:IsShown(), false, "the oil has its two lines and no third")
+  for index = 1, 2 do
+    without(block.lines[index]:GetText(), "Disenchant", "nor in another line")
+  end
+  block.scripts.OnEnter(block)
+  without(GameTooltip:Text(), "Disenchanted", "nor in the tooltip")
+  block.scripts.OnLeave(block)
+  M.CloseProfessions()
+end)
+
+test("an auction house item that can be disenchanted says what it is worth so", function()
+  local button = LoginAndOpen()
+  M.auction[90101] = 50
+  M.auction[10940], M.auction[10939], M.auction[10978] = 30, 100, 200
+  Database({ [90101] = 50, [3372] = 1 })
+  M.Click(button)
+  local panel = KE.Panel.frame
+  M.Click(panel.tabs.auction)
+  M.RunAllTimers()
+  local blade, vial
+  for index = 1, 2 do
+    local text = panel.rows[index].name:GetText()
+    if text:find("Forester", 1, true) then blade = panel.rows[index] elseif text:find("Leaded", 1, true) then vial = panel.rows[index] end
+  end
+  blade.scripts.OnEnter(blade)
+  within(GameTooltip:Text(), "Disenchanted, one", "the blade can be disenchanted")
+  within(GameTooltip:Text(), "75% Greater Magic Essence x1.5", "into Greater Magic Essence, mostly")
+  blade.scripts.OnLeave(blade)
+  vial.scripts.OnEnter(vial)
+  without(GameTooltip:Text(), "Disenchanted", "the vial cannot")
+  vial.scripts.OnLeave(vial)
+end)
+-- a tailor who makes the cloak (green, disenchantable) and, oddly, the oil (not), both read
+local function Tailor()
+  Fresh()
+  M.Professions({ "Tailoring", 197, { 70100, 3471 } })
+  StonescalePrices()
+  M.auction[10940], M.auction[10939], M.auction[10978] = 30, 100, 200
+  M.FireEvent("PLAYER_LOGIN")
+  M.FireEvent("TRADE_SKILL_SHOW")
+  M.RunAllTimers()
+  return KE.Panel.minimap
+end
+
+test("the Disenchant tab's professions list: recipes by what a craft makes disenchanted", function()
+  local button = Tailor()
+  local cloak = KE.Recipe.Analyze(70100)
+  -- the materials of one cloak, at auction after the cut, less the vial it costs (36c, from a vendor)
+  near(cloak.deRevenue, 96.25 * 0.95, "what the materials fetch")
+  near(cloak.deProfit, 96.25 * 0.95 - 36, "less the cost")
+  equals(KE.Recipe.Analyze(3471).deProfit, nil, "the oil cannot be disenchanted")
+  M.Click(button)
+  local panel = KE.Panel.frame
+  M.Click(panel.tabs.disenchant)
+  M.Click(panel.subtabs.professions)
+  equals(KE.db.opts.panelTab, "disenchant", "the tab kept")
+  equals(KE.db.opts.deSub, "professions", "and the list")
+  equals(panel.subtabs.professions.locked, true, "marked")
+  equals(panel.subtabs.auction.locked, false, "and the other not")
+  equals(panel.deReread:IsShown(), false, "no look at prices for recipes")
+  equals(panel.read:IsShown(), false, "nor the Recipes tab's buttons")
+  equals(panel.headings[3]:GetText(), "Materials, at auction", "its headings")
+  equals(panel.headings[4]:GetText(), "Profit", "the profit")
+  within(panel.rows[1].name:GetText(), "[Bright Cloak]", "the cloak")
+  equals(panel.rows[1].vendor:GetText(), "91c", "its materials at auction")
+  equals(panel.rows[1].auction:GetText(), "|cff1eff10+55c|r", "+55c, less the vial")
+  equals(panel.rows[2]:IsShown(), false, "the oil left out")
+  within(panel.status:GetText(), "1 recipe makes something that can be disenchanted; 1 makes nothing that can.", "counted")
+  -- the Recipes tab is as it was
+  M.Click(panel.tabs.recipes)
+  equals(panel.headings[4]:GetText(), "Sold at auction", "its own headings")
+  within(panel.rows[1].name:GetText(), "[Bright Cloak]", "the cloak first there too: a vendor pays 1s 50c for it")
+  -- and in chat
+  M.Clear()
+  M.Command("de")
+  has("Known recipes by profit if disenchanted and the materials sold at auction", "the ranking in chat")
+  has("[Bright Cloak] x1", "the cloak")
+end)
+
+test("with no recipe that makes disenchantable gear, the professions list says so", function()
+  local button = LoginAndOpen() -- an alchemist and a cook
+  M.Click(button)
+  M.Click(KE.Panel.frame.tabs.disenchant)
+  M.Click(KE.Panel.frame.subtabs.professions)
+  equals(KE.Panel.frame.rows[1]:IsShown(), false, "nothing listed")
+  within(KE.Panel.frame.status:GetText(), "None of your known recipes makes anything that can be disenchanted.", "and why")
+end)
+
+test("the Disenchant tab's auction list: items under what their materials fetch disenchanted", function()
+  local button = LoginAndOpen()
+  -- the sword (green weapon of 25): its materials fetch, at auction after the cut,
+  -- (0.15 x 5 x 30 + 0.75 x 1.5 x 100 + 0.10 x 200) x 0.95 = 155 x 0.95 = 147.25
+  Database({ [90101] = 100, [90100] = 200, [10940] = 30, [10939] = 100, [10978] = 200, [3372] = 1 })
+  M.Click(button)
+  local panel = KE.Panel.frame
+  M.Click(panel.tabs.disenchant)
+  M.Click(panel.subtabs.auction)
+  M.RunAllTimers()
+  equals(panel.deReread:IsShown(), true, "the look at prices again")
+  equals(panel.headings[4]:GetText(), "Disenchanted, each", "its headings")
+  within(panel.rows[1].name:GetText(), "[Forester's Blade]", "the blade: 1s listed, 1s 47c disenchanted")
+  equals(panel.rows[1].vendor:GetText(), "1s", "its lowest price")
+  equals(panel.rows[1].auction:GetText(), "1s 47c", "what it fetches disenchanted")
+  within(panel.rows[1].buy:GetText(), "|cff1eff10+47c|r each", "the gain on one")
+  equals(panel.rows[2]:IsShown(), false, "the cloak (2s, 91c disenchanted) is no deal; the vial cannot be disenchanted")
+  within(panel.status:GetText(), "1 item listed under what their materials fetch disenchanted.", "said")
+  -- counted when its listings are searched: two under 1s 47c, one over, against the disenchant value
+  M.ItemSearched(90101, { full = true, { quantity = 1, buyoutAmount = 90 }, { quantity = 1, buyoutAmount = 120 }, { quantity = 1, buyoutAmount = 400 } })
+  local check = KE.Auction.checked[90101]
+  equals(check.deUnits, 2, "two under what the materials fetch")
+  near(check.deProfit, (147.25 - 90) + (147.25 - 120), "and what buying both makes")
+  within(panel.rows[1].buy:GetText(), "for 2", "the row says so")
+  within(panel.rows[1].buy:GetText(), "counted", "counted")
+  -- with nothing under, the closest few, as on the Auction house tab
+  Database({ [90101] = 300, [10940] = 30, [10939] = 100, [10978] = 200 })
+  KE.Auction.checked = {}
+  M.Click(panel.deReread)
+  M.RunAllTimers()
+  within(panel.rows[1].name:GetText(), "[Forester's Blade]", "the blade, the closest")
+  within(panel.status:GetText(), "the closest few are shown", "said")
+  equals(M.auctionHouseCalls, 0, "and nothing asked of the auction house")
+end)
+
+test("the window reads Auctionator's prices again when it is reopened on old data", function()
+  local button = LoginAndOpen()
+  Database({ [3372] = 1 })
+  M.Click(button)
+  M.Click(KE.Panel.frame.tabs.auction)
+  M.RunAllTimers()
+  equals(KE.Panel.frame.page:GetText(), "1-1 of 1", "read")
+  M.Click(button) -- closed
+  -- Auctionator's prices change while the window is shut, without a word to its callers
+  Database({ [3372] = 1, [13422] = 5 })
+  local token = KE.Auction.token
+  M.Click(button)
+  M.RunAllTimers()
+  equals(KE.Auction.token, token, "reopened at once: the reading is fresh, kept")
+  M.Click(button)
+  M.now = M.now + 301 -- five minutes later
+  M.Click(button)
+  M.RunAllTimers()
+  equals(KE.Panel.frame.page:GetText(), "1-2 of 2", "reopened later: read again, the eel in")
+end)
+test("the Options tab: each box sets what it says, at once", function()
+  local button = LoginAndOpen()
+  M.Click(button)
+  local panel = KE.Panel.frame
+  M.Click(panel.tabs.options)
+  local options = panel.options
+  equals(options.pane.box:GetChecked(), true, "the block on")
+  equals(options.deTooltip.box:GetChecked(), false, "disenchant on item tooltips off to begin with")
+  equals(options.unpriced.box:GetChecked(), false, "recipes with no price not listed")
+  equals(options.minimap.box:GetChecked(), true, "the minimap button shown")
+  equals(options.estimates.box:GetChecked(), true, "estimates on")
+  for _, key in ipairs({ "pane", "deTooltip", "unpriced", "minimap", "estimates" }) do
+    equals(options[key].note:GetText() ~= "", true, key .. " says what it does")
+  end
+  M.Click(options.deTooltip.box)
+  equals(KE.db.opts.deTooltip, true, "item tooltips on")
+  M.Click(options.minimap.box)
+  equals(KE.db.opts.minimap, false, "the minimap button off")
+  equals(button:IsShown(), false, "and gone at once")
+  M.Click(options.minimap.box)
+  equals(button:IsShown(), true, "and back")
+  M.Click(options.estimates.box)
+  equals(KE.db.opts.estimates, false, "estimates off")
+  M.Click(options.unpriced.box)
+  equals(KE.db.opts.includeUnpriced, true, "recipes with no price listed")
+  -- the boxes follow a change made elsewhere
+  M.Command("estimates on")
+  equals(options.estimates.box:GetChecked(), true, "the command's change shown")
+  -- and the settings are kept across a reload, the tab too
+  KE.Panel.frame = nil
+  KE.Panel.Open()
+  equals(KE.Panel.Tab(), "options", "the tab it was left on")
+  equals(KE.Panel.frame.options.deTooltip.box:GetChecked(), true, "the setting")
+  -- each box, one under the other, inside the panel
+  local panelLeft, panelTop = KE.Panel.frame:Position()
+  local _, last = KE.Panel.frame.options.estimates.note:Position()
+  equals(last - 16 > panelTop - 490, true, "the last note inside the panel")
+end)
+
+test("the game's item tooltips get the disenchant value only when chosen, and only for what can be disenchanted", function()
+  Tailor()
+  local before = #M.itemPostCalls
+  equals(before >= 1, true, "hooked at login, the way this client lets add-ons add to tooltips")
+  M.FireEvent("PLAYER_LOGIN")
+  equals(#M.itemPostCalls, before, "and only once")
+  -- off, as it starts: nothing added
+  without(M.HoverItem(90100), "Disenchant", "nothing while the option is off")
+  KE.db.opts.deTooltip = true
+  within(M.HoverItem(90100), "Disenchant: 2c / 91c", "the cloak: vendor / auction")
+  within(M.HoverItem(90100, ItemRefTooltip), "Disenchant: 2c / 91c", "a linked item too")
+  without(M.HoverItem(13423), "Disenchant", "the oil: nothing")
+  without(M.HoverItem(90104), "Disenchant", "a white shirt: nothing")
+  -- another add-on's tooltip is left alone
+  local other = M.NewRegion(nil)
+  other.lines = {}
+  other.AddLine = GameTooltip.AddLine
+  M.RunItemPostCalls(other, 90100)
+  equals(#other.lines, 0, "not ours to add to")
+  -- this add-on's own item tooltip has the full breakdown, and not the line twice
+  Database({ [90100] = 50, [10940] = 30, [10939] = 100, [10978] = 200 })
+  KE.Panel.Open()
+  M.Click(KE.Panel.frame.tabs.auction)
+  M.RunAllTimers()
+  local row = KE.Panel.frame.rows[1]
+  row.scripts.OnEnter(row)
+  local text = GameTooltip:Text()
+  within(text, "Disenchanted, one", "the breakdown")
+  without(text, "Disenchant: 2c", "and no extra line")
+  row.scripts.OnLeave(row)
+  -- and the next item tooltip has it again
+  within(M.HoverItem(90100), "Disenchant: 2c / 91c", "back on the game's tooltips")
+  KE.db.opts.deTooltip = false
+  lacks("failed", "no error")
+end)
 test("counting a set of listings", function()
   local check = KE.Auction.Tally(100, { { unit = 99, quantity = 2 }, { unit = 100, quantity = 5 }, { unit = 30, quantity = 1 } }, true)
   equals(check.units, 3, "two at 99c and one at 30c; not those at exactly the vendor's price")
@@ -2097,7 +2435,7 @@ test("the slash commands route", function()
   has("Known recipes by profit, sold to a vendor or at auction", "best")
   M.Clear()
   command("help")
-  has("/korwineconomy ah|best|all - the other rankings, in chat", "help")
+  has("/korwineconomy ah|best|de|all - the other rankings, in chat (de: disenchanted)", "help")
   has("/korwineconomy scan - read what is open, and open the next profession not read yet", "help mentions the scan")
   M.Clear()
   command("bogus")

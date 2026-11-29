@@ -19,6 +19,8 @@ It works beside [Auctionator] and answers the questions Auctionator does not:
 - **Which of my recipes earn the most?** Every recipe you know, ranked, in one window.
 - **What is listed on the auction house under what a vendor pays for it,** and how much would
   buying all of it and selling it to a vendor make?
+- **What is a piece of gear worth disenchanted?** For anything that can be disenchanted, what
+  its materials fetch from a vendor and at auction.
 
 Reagents are priced at the cheaper of the auction house and a vendor, with your reputation
 discount included.
@@ -55,6 +57,10 @@ Select a recipe. Under Auctionator's lines you will see:
     Profit if sold to vendor: 96c
     Buy below: Stonescale Eel 2s 16c
 
+For a craft that makes gear you can disenchant, a third line shows what the materials of one
+disenchant fetch, from a vendor and at auction: `Disenchant: 2c / 91c`. (Enchanting materials
+sell to vendors for 1c, so the first figure is always small.)
+
 That is Stonescale Oil, with the eel at 1s 20c on the auction house and the vial at 34c from a
 vendor: one craft costs 1s 54c and makes two oils a vendor pays 1s 25c each. **Buy below** is the
 most you can pay for the eel before the craft stops making money.
@@ -72,14 +78,13 @@ Click the coin button on the minimap, or type `/korwineconomy`. The window has t
   auction house's 5% cut), or whichever is better.
 - **Click a recipe** to open it in the profession window; **hover** for the breakdown.
 - **Read next: <profession>** teaches the add-on a profession it has not seen yet (see below).
-- **Also those with no price** lists the recipes nothing could be priced for.
-- **Block in the profession window** turns the lines in the profession window off, if you only
-  want the figures here.
 
 **Auction house**: what is listed under what a vendor pays.
 
 - The list comes from Auctionator's own price database, as its scans left it. That keeps only the
-  lowest price of each item, so a row first says **lowest only** and counts the gain on one.
+  lowest price of each item, from its last scan, so a row first says **lowest only** and counts the
+  gain on one; that listing may have sold since. The list is read again when you open the window
+  if Auctionator's prices changed or are more than five minutes old.
 - With the auction house open, **click an item**. Auctionator lists it, and KorwinEconomy counts
   every listing under the vendor price (your own left out). The row then shows what buying all of
   them and selling them to a vendor makes, for example **+2s 40c for 45**, and the list is ranked
@@ -89,6 +94,19 @@ Click the coin button on the minimap, or type `/korwineconomy`. The window has t
 - If nothing is under a vendor's price, the five closest items are shown instead.
 - KorwinEconomy never queries the auction house itself: it only reads what Auctionator and the
   game already have. Scan in Auctionator for fresh prices.
+
+**Disenchant**: two lists.
+
+- *From the auction house*: items listed under what their materials fetch disenchanted, at
+  auction after the cut, the most to make first. As on the Auction house tab, a row starts from
+  Auctionator's lowest price, and clicking it with the auction house open counts every listing
+  under that value.
+- *From your professions*: your recipes by what one craft makes disenchanted, less its cost. Only
+  gear can be disenchanted, so for an alchemist or a cook this list is empty, and says so.
+
+**Options**: the lines in the profession window; the disenchant value on the game's own item
+tooltips (off until you turn it on); recipes with no price in the list; the minimap button;
+estimated vendor prices.
 
 Drag the window by its background, scroll with the mouse wheel or the arrows, close it with `Esc`.
 Shift-drag the minimap button to move it.
@@ -107,7 +125,7 @@ recipes are picked up the next time you open that profession.
 |---|---|
 | `/korwineconomy` | open or close the window (`/keconomy` for short) |
 | `/korwineconomy deals` | open the Auction house tab |
-| `/korwineconomy chat` | the recipe ranking in chat (`ah`, `best`, `all` for the other rankings) |
+| `/korwineconomy chat` | the recipe ranking in chat (`ah`, `best`, `de`, `all` for the other rankings) |
 | `/korwineconomy scan` | open the next profession not read yet |
 | `/korwineconomy minimap` | hide or show the minimap button |
 | `/korwineconomy pane on\|off` | the lines in the profession window |
@@ -149,6 +167,7 @@ too.
     Pane.lua            the lines and tooltip in the profession window
     Report.lua          the chat report, reading the next profession, diagnostics
     Auction.lua         the Auction house tab: Auctionator's prices, counted listings
+    Disenchant.lua      what an item disenchants into, and what that is worth
     Panel.lua           the minimap button and the window
     Media\Logo.tga      the logo, made from art\logo.jpg by tools\build_logo.py
     tests\              the test suite and its stand-in for the game client

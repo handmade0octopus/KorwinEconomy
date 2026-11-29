@@ -78,14 +78,17 @@ date = os.date
 -- items
 ---------------------------------------------------------------------------
 
-M.items = {} -- [itemID] = { name, link, sellPrice, lazy }
+M.items = {} -- [itemID] = { name, link, sellPrice, lazy, quality, itemLevel, classID }
 
 local function Link(itemID, name)
   return "|cffffffff|Hitem:" .. itemID .. "::::::::5:::::|h[" .. name .. "]|h|r"
 end
 
-function M.DefineItem(itemID, name, sellPrice, lazy)
-  M.items[itemID] = { name = name, sellPrice = sellPrice, lazy = lazy == true, link = Link(itemID, name) }
+-- details: { quality, itemLevel, classID }; a common trade good of level 1 when not given
+function M.DefineItem(itemID, name, sellPrice, lazy, details)
+  details = details or {}
+  M.items[itemID] = { name = name, sellPrice = sellPrice, lazy = lazy == true, link = Link(itemID, name),
+    quality = details.quality or 1, itemLevel = details.itemLevel or 1, classID = details.classID or 7 }
 end
 
 C_Item = {}
@@ -94,7 +97,9 @@ function C_Item.GetItemInfo(itemID)
   if not item or item.lazy then
     return nil
   end
-  return item.name, item.link, 1, 1, 1, "Trade Goods", "Other", 20, "", 134865, item.sellPrice
+  -- as the client: name, link, quality, item level, required level, type, subtype, stack, equip
+  -- slot, icon, sale price, class id, subclass id
+  return item.name, item.link, item.quality, item.itemLevel, 1, "Trade Goods", "Other", 20, "", 134865, item.sellPrice, item.classID, 0
 end
 
 -- the answer to every request the client had in flight
@@ -909,9 +914,40 @@ end
 function GameTooltip:SetText(text)
   self.lines = { text }
 end
--- An item's tooltip: its first line is the item's name.
+-- An item's tooltip: its first line is the item's name; then, as the client does, every item
+-- post-call add-ons have registered with TooltipDataProcessor runs, given { type, id }.
 function GameTooltip:SetHyperlink(link)
   self.lines = { link }
+  M.RunItemPostCalls(self, tonumber(tostring(link):match("item:(%d+)")))
+end
+ItemRefTooltip = NewRegion(nil)
+ItemRefTooltip.lines = {}
+ItemRefTooltip.SetOwner, ItemRefTooltip.AddLine, ItemRefTooltip.Text = GameTooltip.SetOwner, GameTooltip.AddLine, GameTooltip.Text
+ItemRefTooltip.AddDoubleLine, ItemRefTooltip.SetText, ItemRefTooltip.SetHyperlink = GameTooltip.AddDoubleLine, GameTooltip.SetText, GameTooltip.SetHyperlink
+function ItemRefTooltip:Text()
+  return table.concat(self.lines, "\n")
+end
+
+-- The client's way for add-ons to add to tooltips (Blizzard_SharedXMLGame, TooltipDataHandler.lua).
+Enum.TooltipDataType = { Item = 0 }
+M.itemPostCalls = {}
+TooltipDataProcessor = { AllTypes = "ALL" }
+function TooltipDataProcessor.AddTooltipPostCall(tooltipType, func)
+  if tooltipType == Enum.TooltipDataType.Item then
+    M.itemPostCalls[#M.itemPostCalls + 1] = func
+  end
+end
+function M.RunItemPostCalls(tooltip, itemID)
+  for _, func in ipairs(M.itemPostCalls) do
+    func(tooltip, { type = Enum.TooltipDataType.Item, id = itemID })
+  end
+end
+-- The mouse over an item in the bags: the game's own item tooltip for it.
+function M.HoverItem(itemID, tooltip)
+  tooltip = tooltip or GameTooltip
+  tooltip:SetOwner(UIParent, "ANCHOR_NONE")
+  tooltip:SetHyperlink(M.items[itemID] and M.items[itemID].link or ("item:" .. itemID))
+  return tooltip:Text()
 end
 function GameTooltip:Show()
   self.shown = true

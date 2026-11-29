@@ -12,10 +12,11 @@ KE.Pane = Pane
 
 local LINE_HEIGHT = 14
 local WIDTH = 330
-local MAX_LINES = 2
+local MAX_LINES = 3
 local GAP = 4
 local VENDOR_LABEL = "Profit if sold to vendor: "
 local BUY_LABEL = "Buy below: "
+local DISENCHANT_LABEL = "Disenchant: "
 -- The frame Auctionator puts its To Craft / Profit text in.
 local AUCTIONATOR_BLOCK = "AuctionatorCraftingInfoProfessionsFrame"
 
@@ -79,7 +80,8 @@ function Pane.RequestRefresh()
 end
 
 function Pane.ItemInfoReceived()
-  if Pane.result and Pane.result.pending then
+  local result = Pane.result
+  if result and (result.pending or result.disenchant and result.disenchant.pending) then
     Pane.RequestRefresh()
   end
 end
@@ -173,6 +175,10 @@ function Pane.BuildLines(result)
     if #limits > 0 then
       lines[#lines + 1] = { BUY_LABEL .. table.concat(limits, ", "), WHITE[1], WHITE[2], WHITE[3] }
     end
+  end
+  -- only for what can be disenchanted: its materials sold to a vendor / at auction, one craft's worth
+  if result.disenchant then
+    lines[#lines + 1] = { DISENCHANT_LABEL .. KE.Disenchant.Text(result.disenchant, result.quantity), GREY[1], GREY[2], GREY[3] }
   end
   return lines
 end
@@ -286,6 +292,10 @@ function Pane.ShowTooltipFor(result, anchor)
     tooltip:AddDoubleLine(string.format("Sold at auction, after the %d%% cut", math.floor(KE.AH_CUT * 100 + 0.5)),
       KE.Money.Format(result.ahRevenue), 1, 1, 1, 1, 1, 1)
     tooltip:AddDoubleLine("Profit if sold at auction", KE.Money.SignedColored(result.ahProfit), 1, 1, 1, 1, 1, 1)
+  end
+  if result.disenchant then
+    KE.Disenchant.AddToTooltip(tooltip, result.disenchant, result.quantity,
+      result.quantity > 1 and string.format("Disenchanted, all %d of a craft", result.quantity) or "Disenchanted")
   end
   if result.complete and #result.reagents > 0 then
     tooltip:AddLine(" ")

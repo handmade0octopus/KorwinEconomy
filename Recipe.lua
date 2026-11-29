@@ -9,13 +9,14 @@ local KE = KorwinEconomy
 local Recipe = {}
 KE.Recipe = Recipe
 
-local itemDetails = {} -- this session's item details, [itemID] = { name, link, sellPrice }
+local itemDetails = {} -- this session's item details, [itemID] = { name, link, sellPrice, quality, itemLevel, classID }
 
 ---------------------------------------------------------------------------
 -- items
 ---------------------------------------------------------------------------
 
--- name, link and vendor sale price of an item: { name, link, sellPrice }.
+-- name, link, vendor sale price, quality, item level and class of an item:
+-- { name, link, sellPrice, quality, itemLevel, classID }.
 -- The client has to fetch the details of an item it has not seen this session, so the first
 -- answer is nil; by then the request is on its way (GET_ITEM_INFO_RECEIVED says when done).
 function Recipe.ItemInfo(itemID)
@@ -24,22 +25,27 @@ function Recipe.ItemInfo(itemID)
     return known
   end
 
-  local name, link, sellPrice
+  -- The client answers itemName, itemLink, quality, itemLevel, ..., sellPrice (the eleventh),
+  -- classID (the twelfth). pcall's own answer comes first, so each is one further on.
+  local answers
   if C_Item and C_Item.GetItemInfo then
-    -- The client answers itemName, itemLink, ... with sellPrice as the eleventh value.
-    local answers = { pcall(C_Item.GetItemInfo, itemID) }
-    if answers[1] then
-      name, link, sellPrice = answers[2], answers[3], answers[12]
-    end
+    answers = { pcall(C_Item.GetItemInfo, itemID) }
   elseif GetItemInfo then
-    local answers = { GetItemInfo(itemID) }
-    name, link, sellPrice = answers[1], answers[2], answers[11]
+    answers = { pcall(GetItemInfo, itemID) }
+  end
+  local name, link, sellPrice, quality, itemLevel, classID
+  if answers and answers[1] then
+    name, link, quality, itemLevel = answers[2], answers[3], answers[4], answers[5]
+    sellPrice, classID = answers[12], answers[13]
   end
   if not name then
     return nil
   end
 
-  local entry = { name = name, link = link, sellPrice = tonumber(sellPrice) or 0 }
+  local entry = {
+    name = name, link = link, sellPrice = tonumber(sellPrice) or 0,
+    quality = tonumber(quality), itemLevel = tonumber(itemLevel), classID = tonumber(classID),
+  }
   itemDetails[itemID] = entry
   return entry
 end
@@ -139,6 +145,9 @@ end
 --   pending                    true while item details are still arriving
 --   vendorRevenue, vendorProfit   selling the craft's output to a vendor
 --   ahRevenue, ahProfit           selling it at auction, the house's cut taken off
+--   deRevenue, deProfit           disenchanting it and selling the materials at auction
+--   disenchant                    one of the output disenchanted (Disenchant.Value), or nil when it
+--                                 cannot be disenchanted
 function Recipe.Analyze(recipeID, schematic)
   local api = C_TradeSkillUI
   if not api then
@@ -193,6 +202,10 @@ function Recipe.Analyze(recipeID, schematic)
       sellPrice = item and item.sellPrice,
       auction = KE.Prices.Auction(outputID),
     }
+    -- KE.Disenchant may be missing: a file added to a running game is found only after a restart
+    if item and KE.Disenchant then
+      result.disenchant = KE.Disenchant.Value(outputID)
+    end
   end
 
   local cost = 0
@@ -215,6 +228,10 @@ function Recipe.Analyze(recipeID, schematic)
   if output and output.auction then
     result.ahRevenue = output.auction * result.quantity * (1 - KE.AH_CUT)
   end
+  -- disenchanted, all a craft makes, the materials sold at auction (the cut already taken off)
+  if result.disenchant and result.disenchant.auction then
+    result.deRevenue = result.disenchant.auction * result.quantity
+  end
   if result.complete then
     result.cost = cost
     if result.vendorRevenue then
@@ -222,6 +239,9 @@ function Recipe.Analyze(recipeID, schematic)
     end
     if result.ahRevenue then
       result.ahProfit = result.ahRevenue - cost
+    end
+    if result.deRevenue then
+      result.deProfit = result.deRevenue - cost
     end
     -- Each reagent may cost the craft everything the others leave of an earning.
     for _, reagent in ipairs(result.reagents) do
@@ -231,6 +251,9 @@ function Recipe.Analyze(recipeID, schematic)
       end
       if result.ahRevenue then
         reagent.breakEvenAH = (result.ahRevenue - others) / reagent.qty
+      end
+      if result.deRevenue then
+        reagent.breakEvenDE = (result.deRevenue - others) / reagent.qty
       end
     end
   end

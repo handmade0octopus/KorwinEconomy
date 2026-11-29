@@ -266,6 +266,7 @@ function Prices.SetEstimates(argument)
   else
     KE.Print("Estimated vendor prices are off: only prices seen at a merchant are used.")
   end
+  KE.Panel.Refresh() -- the Options tab has a box for this
 end
 
 function Prices.Forget(argument)

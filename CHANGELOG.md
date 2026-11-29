@@ -3,6 +3,44 @@
 KorwinEconomy's changes, newest first. Dates are ISO 8601. Versions before 1.0.0 are previews:
 the first public release will be 1.0.0.
 
+## [1.1.0] - 2026-11-29
+
+Disenchanting comes to KorwinEconomy: what gear is worth broken down, a tab to find gear worth
+buying or crafting to disenchant, and a new Options tab.
+
+### Added
+- **Disenchant value** for anything that can be disenchanted (green, blue and purple weapons and
+  armour): what its materials fetch from a vendor and at auction, shown as
+  `Disenchant: 2c / 91c`. It appears as a line in the profession window when a recipe makes such
+  an item, and as a full breakdown (each material and its chance) in the recipe and auction
+  tooltips. The figures are averages over many disenchants, using the Classic rates, with
+  Forever's own Greater Magic Essence from green weapons of item level 21 to 30. Enchanting
+  materials sell to vendors for 1c, so the first figure is always small.
+- **Disenchant tab**, with two lists:
+  - *From the auction house*: items listed for less than their materials fetch at auction,
+    most profit first. With the auction house open, click one to count every listing under that
+    value and see what buying them all would make.
+  - *From your professions*: your recipes ranked by what a craft makes when disenchanted, minus
+    what it costs. Also in chat with `/korwineconomy de`.
+- **Options tab**, every setting in one place, each with a line on what it does:
+  - Block in the profession window
+  - Disenchant value on the game's own item tooltips (bags, chat links, anywhere). **Off by
+    default**; turn it on here.
+  - List recipes with no price
+  - Minimap button
+  - Estimated vendor prices
+
+### Changed
+- "Block in the profession window" and "Also those with no price" moved from the Recipes tab to
+  the Options tab.
+
+### Fixed
+- The Auction house tab kept showing its last reading when the window was reopened. It now reads
+  Auctionator's prices again when they have changed or are more than five minutes old.
+- `/korwineconomy estimates` and `/korwineconomy minimap` now update the open window.
+
+Nothing changes for characters without Enchanting except that they can see the values too.
+
 ## [1.0.1] - 2026-11-29
 
 The first release on CurseForge. Nothing changes in game: 1.0.0's upload to CurseForge was

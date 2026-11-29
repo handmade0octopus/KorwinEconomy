@@ -182,7 +182,10 @@ function KE.LoadDatabase()
   opts.panelMode = opts.panelMode -- what the panel ranks by: vendor, ah or best
   opts.panelPoint = type(opts.panelPoint) == "table" and opts.panelPoint or nil -- where the panel was left
   opts.includeUnpriced = opts.includeUnpriced == true -- the panel also lists recipes with no usable price
-  opts.panelTab = opts.panelTab == "auction" and "auction" or "recipes" -- the panel's tab: the recipes, or the auction house
+  local tabs = { recipes = true, auction = true, disenchant = true, options = true }
+  opts.panelTab = tabs[opts.panelTab] and opts.panelTab or "recipes" -- the panel's tab
+  opts.deTooltip = opts.deTooltip == true -- disenchant value on the game's item tooltips (off unless chosen)
+  opts.deSub = opts.deSub == "professions" and "professions" or "auction" -- the Disenchant tab's list
   saved.version = 1
 
   -- The client saves the global, not this reference: a fresh table has to go back into it,
@@ -244,6 +247,9 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
     KE.Safely("Auctionator link", KE.Prices.OnLogin)
     KE.Safely("Profession window", KE.Pane.Ensure)
     KE.Safely("Minimap button", KE.Panel.EnsureMinimapButton)
+    if KE.Disenchant then
+      KE.Safely("Item tooltips", KE.Disenchant.InstallTooltip)
+    end
     KE.Safely("Without opening", KE.Recipe.ProbeSoon)
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE"
       or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "NEW_RECIPE_LEARNED" then
@@ -274,7 +280,7 @@ end
 local HELP = {
   "|cff33ccff/korwineconomy|r - open the recipe report (the minimap button does the same)",
   "|cff33ccff/korwineconomy chat|r - the report in chat, by profit if sold to a vendor",
-  "|cff33ccff/korwineconomy ah|best|all|r - the other rankings, in chat",
+  "|cff33ccff/korwineconomy ah|best|de|all|r - the other rankings, in chat (de: disenchanted)",
   "|cff33ccff/korwineconomy scan|r - read what is open, and open the next profession not read yet",
   "|cff33ccff/korwineconomy deals|r - what Auctionator last saw listed under what a vendor pays",
   "|cff33ccff/korwineconomy minimap|r - hide the minimap button, or show it again",
@@ -299,6 +305,8 @@ function KE.Slash(message)
     KE.Report.Run("ah")
   elseif command == "best" then
     KE.Report.Run("best")
+  elseif command == "de" then
+    KE.Report.Run("de")
   elseif command == "all" then
     KE.Report.Run("best", true)
   elseif command == "scan" then

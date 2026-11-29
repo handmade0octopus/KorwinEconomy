@@ -11,7 +11,14 @@ local SORTS = {
   vendor = { field = "vendorProfit", title = "profit if sold to a vendor" },
   ah = { field = "ahProfit", title = "profit if sold at auction" },
   best = { field = "best", title = "profit, sold to a vendor or at auction" },
+  de = { field = "deProfit", title = "profit if disenchanted and the materials sold at auction" },
 }
+
+-- Which reagent price limit goes with a ranking.
+local BREAK_EVEN = { vendorProfit = "breakEvenVendor", ahProfit = "breakEvenAH", deProfit = "breakEvenDE" }
+function Report.BreakEvenField(field)
+  return BREAK_EVEN[field] or "breakEvenVendor"
+end
 
 local STANDING_NAMES = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
 
@@ -91,6 +98,9 @@ local function OtherProfits(result, field)
   if field ~= "ahProfit" then
     parts[#parts + 1] = "auction " .. KE.Money.Signed(result.ahProfit)
   end
+  if field ~= "deProfit" and result.deProfit then
+    parts[#parts + 1] = "disenchanted " .. KE.Money.Signed(result.deProfit)
+  end
   return table.concat(parts, ", ")
 end
 
@@ -105,7 +115,7 @@ local function PrintRow(rank, result, sort)
   if others ~= "" then
     parts[#parts + 1] = others
   end
-  local buyBelow = BuyBelow(result, sort.field == "ahProfit" and "breakEvenAH" or "breakEvenVendor", 2)
+  local buyBelow = BuyBelow(result, Report.BreakEvenField(sort.field), 2)
   if buyBelow ~= "" then
     parts[#parts + 1] = "buy below " .. buyBelow
   end
@@ -115,13 +125,19 @@ local function PrintRow(rank, result, sort)
   KE.Print(table.concat(parts, "  "))
 end
 
--- Why a recipe has no figure.
-local function Unpriced(result)
+-- Why a recipe has no figure for a ranking (field; any, when not given).
+local function Unpriced(result, field)
   if result.pending then
     return "item details still loading"
   end
   if not result.complete then
     return "no auction or vendor price for " .. result.missing[1].name
+  end
+  if field == "deProfit" then
+    if not result.disenchant then
+      return "it cannot be disenchanted"
+    end
+    return "no auction price for its materials"
   end
   if not result.output.sellPrice or result.output.sellPrice <= 0 then
     return "vendors do not buy it"
@@ -217,7 +233,7 @@ function Report.Run(mode, everything, attempt)
 
   if everything or #ranked == 0 then
     for _, result in ipairs(unranked) do
-      KE.Print("  unpriced: " .. (result.output.link or result.name) .. " x" .. result.quantity .. " - " .. Unpriced(result))
+      KE.Print("  unpriced: " .. (result.output.link or result.name) .. " x" .. result.quantity .. " - " .. Unpriced(result, sort.field))
     end
   elseif #unranked > 0 then
     KE.Printf("%d recipe%s left out for lack of a price; /korwineconomy all lists them.",
