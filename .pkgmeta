@@ -29,8 +29,9 @@ manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
 
-# Relations on CurseForge: Auctionator and ItemTree. Both are optional, the add-on works
+# Relations on CurseForge: Auctionator and ItemTree, by their slugs (the last part of their
+# pages' addresses; CurseForge refuses project ids here). Both are optional: the add-on works
 # without them and says what is missing.
 optional-dependencies:
-  - 6124
-  - 1711215
+  - auctionator
+  - itemtree

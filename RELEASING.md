@@ -52,10 +52,11 @@ CurseForge. The CurseForge app then offers the update to everyone who installed 
 
    or put both in `.env` (next to the `.toc`; git ignores it) and run
    `powershell -ExecutionPolicy Bypass -File tools\set_secrets.ps1`, which sets them for you.
-4. *Actions* → *Package and release* → *Run workflow*: uploads the current release to CurseForge.
+4. *Actions* → *Package and release* → *Run workflow*, **choosing the newest tag** (not `main`:
+   from an untagged commit the packager makes an alpha build): uploads that release to CurseForge.
    Every later tag uploads by itself.
-5. Mark **Auctionator** (recommended) and **ItemTree** (optional) as relations on the project, if
-   the packager has not already (`.pkgmeta` names them as optional dependencies).
+5. The relations to **Auctionator** and **ItemTree** come from `.pkgmeta`, by slug (CurseForge
+   refuses numeric ids there: 1.0.0's upload failed so).
 
 ## By hand, if ever needed
 

@@ -49,7 +49,9 @@ foreach ($name in $wanted.Keys) {
 
 if ($done -gt 0) {
   Write-Output ""
-  Write-Output "Now upload the current release to CurseForge:"
-  Write-Output "  gh workflow run release.yml --repo $Repo"
-  Write-Output "or on GitHub: Actions > Package and release > Run workflow."
+  # Run on the newest tag: from an untagged commit the packager would make an alpha build.
+  $tag = git -C (Split-Path $PSScriptRoot) describe --tags --abbrev=0 2>$null
+  Write-Output "Now upload the current release ($tag) to CurseForge:"
+  Write-Output "  gh workflow run release.yml --repo $Repo --ref $tag"
+  Write-Output "or on GitHub: Actions > Package and release > Run workflow, choosing the tag $tag."
 }

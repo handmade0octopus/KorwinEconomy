@@ -3,6 +3,11 @@
 KorwinEconomy's changes, newest first. Dates are ISO 8601. Versions before 1.0.0 are previews:
 the first public release will be 1.0.0.
 
+## [1.0.1] - 2026-11-29
+
+The first release on CurseForge. Nothing changes in game: 1.0.0's upload to CurseForge was
+refused over how its relations to Auctionator and ItemTree were named.
+
 ## [1.0.0] - 2026-11-29
 
 The first public release.

@@ -2,7 +2,7 @@
 ## Title: KorwinEconomy
 ## Notes: Crafting and auction profit for Auctionator: profit if sold to a vendor, the most to pay for reagents, your recipes ranked, and auction listings under a vendor's price.
 ## Author: handmade0octopus
-## Version: 1.0.0
+## Version: 1.0.1
 ## IconTexture: Interface\AddOns\KorwinEconomy\Media\Logo.tga
 ## SavedVariables: KORWIN_ECONOMY_DB
 ## OptionalDeps: Auctionator, ItemTree
