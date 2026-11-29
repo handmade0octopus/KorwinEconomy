@@ -9,6 +9,10 @@ __pycache__/
 # a local note on where the tests find Lua (tests\run.py); nobody else's business
 tests/pytools.txt
 
+# secrets: the CurseForge token and the like (tools\set_secrets.ps1 reads it)
+.env
+.env.*
+
 # editors and Windows
 .vs/
 .vscode/

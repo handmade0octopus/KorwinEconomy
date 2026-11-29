@@ -50,7 +50,8 @@ CurseForge. The CurseForge app then offers the update to everyone who installed 
    - *Secrets* → `CF_API_KEY` = the token
    - *Variables* → `CURSEFORGE_PROJECT_ID` = the project id
 
-   or from this folder: `gh secret set CF_API_KEY` and `gh variable set CURSEFORGE_PROJECT_ID`.
+   or put both in `.env` (next to the `.toc`; git ignores it) and run
+   `powershell -ExecutionPolicy Bypass -File tools\set_secrets.ps1`, which sets them for you.
 4. *Actions* → *Package and release* → *Run workflow*: uploads the current release to CurseForge.
    Every later tag uploads by itself.
 5. Mark **Auctionator** (recommended) and **ItemTree** (optional) as relations on the project, if
