@@ -41,7 +41,8 @@ CurseForge. The CurseForge app then offers the update to everyone who installed 
    | Source | `https://github.com/handmade0octopus/KorwinEconomy` |
    | Issues | `https://github.com/handmade0octopus/KorwinEconomy/issues` |
 
-   Add a screenshot or two of the window and of the profession window lines. CurseForge reviews
+   For the project's *Images* tab, upload the three files in `art\screenshots\`; the description
+   in `CURSEFORGE.md` already shows them, loaded from GitHub. CurseForge reviews
    a new project before it appears in search, usually within a day or two.
 2. Once the project exists, note its **Project ID** (the *About Project* box), and make an API
    token: profile → *API Tokens* (<https://legacy.curseforge.com/account/api-tokens>).

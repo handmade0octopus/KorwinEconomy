@@ -23,6 +23,17 @@ It works beside [Auctionator] and answers the questions Auctionator does not:
 Reagents are priced at the cheaper of the auction house and a vendor, with your reputation
 discount included.
 
+![Your recipes, ranked by profit if sold to a vendor](art/screenshots/recipes-by-vendor.png)
+
+<details>
+<summary>More screenshots</summary>
+
+![Your recipes, ranked by profit if sold at auction](art/screenshots/recipes-by-auction.png)
+
+![Auction house: items listed under what a vendor pays, some with their listings counted](art/screenshots/auction-house.png)
+
+</details>
+
 ## Install
 
 - **CurseForge app:** choose *World of Warcraft* → *Forever*, search for **KorwinEconomy**, install.
