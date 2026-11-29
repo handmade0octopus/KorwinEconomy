@@ -1,0 +1,42 @@
+# Builds the add-on with the BigWigs packager (the one CurseForge's own projects use) from a
+# version tag, and publishes it.
+#
+# - Pushing a tag such as v1.0.1 makes a GitHub release with the zip, and uploads the same zip
+#   to CurseForge once CurseForge is set up (below).
+# - "Run workflow" on the Actions tab uploads the tag at the head of main to CurseForge again,
+#   without touching the GitHub release: for the first upload after CurseForge is set up.
+#
+# CurseForge needs two things, both set in the repository's Settings:
+#   Secrets and variables > Actions > Secrets:    CF_API_KEY             an API token from
+#                                                  https://legacy.curseforge.com/account/api-tokens
+#   Secrets and variables > Actions > Variables:  CURSEFORGE_PROJECT_ID  the project's id, from its
+#                                                  page's "About Project" box
+# Without them the zip is still built and released on GitHub; CurseForge is skipped.
+name: Package and release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      # the GitHub release only from a tag push; a run by hand is for CurseForge alone
+      GITHUB_OAUTH: ${{ github.event_name == 'push' && secrets.GITHUB_TOKEN || '' }}
+    steps:
+      - name: Clone project
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Package and release
+        uses: BigWigsMods/packager@v2
+        with:
+          args: ${{ vars.CURSEFORGE_PROJECT_ID && format('-p {0}', vars.CURSEFORGE_PROJECT_ID) || '' }}

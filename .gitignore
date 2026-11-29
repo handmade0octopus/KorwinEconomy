@@ -1,0 +1,17 @@
+# build output
+dist/
+*.zip
+
+# Python's caches
+__pycache__/
+*.pyc
+
+# a local note on where the tests find Lua (tests\run.py); nobody else's business
+tests/pytools.txt
+
+# editors and Windows
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

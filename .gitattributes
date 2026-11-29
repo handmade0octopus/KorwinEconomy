@@ -1,0 +1,7 @@
+# Text is kept with LF line endings everywhere; the files are written that way and the game,
+# PowerShell and Python all read them so. Pictures and archives are never touched.
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.tga binary
+*.zip binary

@@ -1,0 +1,36 @@
+# Read by CurseForge's packager, which builds the download from a Git tag of this repository.
+# release.ps1 builds the same package here and checks that nothing else in the repository
+# would reach a player.
+
+# The .toc sits at the root of the repository; this is the folder the download is put in.
+package-as: KorwinEconomy
+
+# Everything in the repository that is not the add-on.
+ignore:
+  - .github
+  - .gitattributes
+  - .gitignore
+  - .pkgmeta
+  - art
+  - deploy.ps1
+  - dist
+  - release.ps1
+  - tools
+  - tests
+  - CURSEFORGE.md
+  - README.md
+  - RELEASING.md
+
+# The add-on has no libraries, so there is nothing to leave out of a second package.
+enable-nolib-creation: no
+
+# What the file's page on CurseForge shows as the changes.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Relations on CurseForge: Auctionator and ItemTree. Both are optional, the add-on works
+# without them and says what is missing.
+optional-dependencies:
+  - 6124
+  - 1711215
