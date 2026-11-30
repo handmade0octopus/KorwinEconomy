@@ -2362,6 +2362,71 @@ test("the game's item tooltips get the disenchant value only when chosen, and on
   KE.db.opts.deTooltip = false
   lacks("failed", "no error")
 end)
+test("the add-on is in the game's Options > AddOns list, and its page opens the add-on's options", function()
+  Fresh()
+  M.settingsCategories = {}
+  KE.Panel.settingsCategory, KE.Panel.settingsPage = nil, nil
+  M.FireEvent("PLAYER_LOGIN")
+  equals(#M.settingsCategories, 1, "one page")
+  local category = M.settingsCategories[1]
+  equals(category.name, "KorwinEconomy", "named")
+  equals(category.addon, true, "among the add-ons")
+  M.FireEvent("PLAYER_LOGIN")
+  equals(#M.settingsCategories, 1, "and only once")
+  -- the game's options open on it; its button gives way to the add-on's window, on Options
+  SettingsPanel:Show()
+  category.frame:Show()
+  M.Click(KE.Panel.settingsPage.open)
+  equals(SettingsPanel:IsShown(), false, "the game's options closed")
+  equals(KE.Panel.frame:IsShown(), true, "the add-on's window open")
+  equals(KE.Panel.Tab(), "options", "on its Options tab")
+  -- with the minimap button hidden, it is still the way in
+  KE.Panel.Close()
+  KE.db.opts.minimap = false
+  M.Click(KE.Panel.settingsPage.open)
+  equals(KE.Panel.frame:IsShown(), true, "open all the same")
+  -- a client without the Settings API: nothing registered, nothing broken
+  local settings = Settings
+  Settings = nil
+  KE.Panel.settingsCategory = nil
+  equals(KE.Panel.RegisterSettings(), false, "not registered")
+  Settings = settings
+  lacks("failed", "no error")
+end)
+
+test("the minimap's add-on list opens the window, the minimap button hidden or not", function()
+  Fresh()
+  local meta = {}
+  for line in io.lines(ADDON_DIR .. "/KorwinEconomy.toc") do
+    local key, value = line:match("^## ([%w%-]+):%s*(.-)%s*$")
+    if key then meta[key] = value end
+  end
+  equals(meta.AddonCompartmentFunc, "KorwinEconomy_OnAddonCompartmentClick", "the .toc names the click")
+  equals(meta.AddonCompartmentFuncOnEnter, "KorwinEconomy_OnAddonCompartmentEnter", "the hover")
+  equals(meta.AddonCompartmentFuncOnLeave, "KorwinEconomy_OnAddonCompartmentLeave", "and the leave")
+  for _, name in ipairs({ meta.AddonCompartmentFunc, meta.AddonCompartmentFuncOnEnter, meta.AddonCompartmentFuncOnLeave }) do
+    equals(type(_G[name]), "function", name .. " is there for the game to call")
+  end
+  KE.db.opts.minimap = false
+  _G[meta.AddonCompartmentFunc]("KorwinEconomy", "LeftButton")
+  equals(KE.Panel.frame:IsShown(), true, "open")
+  _G[meta.AddonCompartmentFunc]("KorwinEconomy", "LeftButton")
+  equals(KE.Panel.frame:IsShown(), false, "and closed again")
+  _G[meta.AddonCompartmentFuncOnEnter]("KorwinEconomy", UIParent)
+  within(GameTooltip:Text(), "KorwinEconomy", "a tooltip")
+  _G[meta.AddonCompartmentFuncOnLeave]()
+  equals(GameTooltip.shown, false, "gone")
+end)
+
+test("/korwineconomy options opens the Options tab", function()
+  Fresh()
+  M.Command("options")
+  equals(KE.Panel.frame:IsShown(), true, "open")
+  equals(KE.Panel.Tab(), "options", "on Options")
+  M.Clear()
+  M.Command("help")
+  has("/korwineconomy options - the settings (also in the game's Options > AddOns)", "in the help")
+end)
 test("counting a set of listings", function()
   local check = KE.Auction.Tally(100, { { unit = 99, quantity = 2 }, { unit = 100, quantity = 5 }, { unit = 30, quantity = 1 } }, true)
   equals(check.units, 3, "two at 99c and one at 30c; not those at exactly the vendor's price")

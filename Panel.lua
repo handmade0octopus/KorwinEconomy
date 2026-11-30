@@ -1022,3 +1022,83 @@ function Panel.Toggle()
     Panel.Open()
   end
 end
+
+---------------------------------------------------------------------------
+-- other ways in: the game's Options > AddOns list, and the add-on compartment
+---------------------------------------------------------------------------
+
+-- Opens the window on its Options tab.
+function Panel.OpenOptions()
+  Panel.Open()
+  Panel.ShowTab("options")
+end
+
+-- A page of the game's own Options > AddOns list (Blizzard_Settings_Shared): the logo, a line on
+-- what the add-on is, and a button to its window's Options tab. So the settings can be found
+-- with the minimap button hidden. Registered once, at login; answers whether it was.
+function Panel.RegisterSettings()
+  local settings = rawget(_G, "Settings")
+  if Panel.settingsCategory or type(settings) ~= "table"
+    or type(settings.RegisterCanvasLayoutCategory) ~= "function" or type(settings.RegisterAddOnCategory) ~= "function" then
+    return false
+  end
+  local page = CreateFrame("Frame", "KorwinEconomySettingsPage")
+  page:Hide()
+  local logo = page:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(LOGO_SIZE, LOGO_SIZE)
+  logo:SetPoint("TOPLEFT", 16, -16)
+  logo:SetTexture(LOGO)
+  local title = Text(page, "GameFontHighlightLarge", 400, 18, "LEFT")
+  title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -14)
+  title:SetText("KorwinEconomy")
+  local version = Text(page, "GameFontNormalSmall", 400, 14, "LEFT")
+  version:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -34)
+  version:SetText("v" .. KE.VERSION)
+  version:SetTextColor(0.8, 0.8, 0.8, 1)
+  local about = Text(page, "GameFontHighlight", 520, 60, "LEFT")
+  about:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
+  about:SetJustifyV("TOP")
+  about:SetText("Crafting, auction house and disenchanting profit, beside Auctionator. Its settings, and everything else, are in its own window.")
+  local open = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  open:SetSize(240, 26)
+  open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -8)
+  open:SetText("Open KorwinEconomy's options")
+  open:SetScript("OnClick", function()
+    -- the game's options window gives way to the add-on's
+    local panel = rawget(_G, "SettingsPanel")
+    if panel and panel.IsShown and panel:IsShown() then
+      if not pcall(HideUIPanel, panel) then
+        pcall(panel.Hide, panel)
+      end
+    end
+    Panel.OpenOptions()
+  end)
+  local other = Text(page, "GameFontNormalSmall", 520, 40, "LEFT")
+  other:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -10)
+  other:SetJustifyV("TOP")
+  other:SetText("Also: /korwineconomy, the coin button on the minimap, or KorwinEconomy in the minimap's add-on list.")
+  other:SetTextColor(0.8, 0.8, 0.8, 1)
+  page.open = open
+  Panel.settingsPage = page
+  local category = settings.RegisterCanvasLayoutCategory(page, "KorwinEconomy")
+  settings.RegisterAddOnCategory(category)
+  Panel.settingsCategory = category
+  return true
+end
+
+-- The add-on compartment (the minimap's list of add-ons) calls these by the names in the .toc.
+function KorwinEconomy_OnAddonCompartmentClick()
+  KE.Safely("Panel", Panel.Toggle)
+end
+
+function KorwinEconomy_OnAddonCompartmentEnter(_, menuButton)
+  local tooltip = GameTooltip
+  tooltip:SetOwner(menuButton or UIParent, "ANCHOR_LEFT")
+  tooltip:SetText("KorwinEconomy")
+  tooltip:AddLine("Click: the KorwinEconomy window", 1, 1, 1)
+  tooltip:Show()
+end
+
+function KorwinEconomy_OnAddonCompartmentLeave()
+  GameTooltip:Hide()
+end

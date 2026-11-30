@@ -1,7 +1,18 @@
 # Changelog
 
-KorwinEconomy's changes, newest first. Dates are ISO 8601. Versions before 1.0.0 are previews:
-the first public release will be 1.0.0.
+KorwinEconomy's changes, newest first. Dates are ISO 8601. 1.0.0 was the first public release;
+the versions before it were previews.
+
+## [1.1.1] - 2026-11-30
+
+Easier to find, even with the minimap button hidden.
+
+### Added
+- **KorwinEconomy in the game's Options > AddOns list**, with a button that opens its own
+  Options tab.
+- **KorwinEconomy in the minimap's add-on list** (the add-on compartment): click it to open or
+  close the window. It stays there when the coin button is turned off.
+- `/korwineconomy options` opens the Options tab.
 
 ## [1.1.0] - 2026-11-29
 

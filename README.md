@@ -70,7 +70,10 @@ used, and the buy-below prices for a vendor sale and for an auction sale.
 
 ### The KorwinEconomy window
 
-Click the coin button on the minimap, or type `/korwineconomy`. The window has two tabs.
+Click the coin button on the minimap, pick KorwinEconomy in the minimap's add-on list, or type
+`/korwineconomy`. Its settings are also reachable from the game's own **Options > AddOns >
+KorwinEconomy**, or `/korwineconomy options`, so you can always find them, even with the coin
+button turned off. The window has four tabs.
 
 **Recipes**: every recipe you know, ranked by what one craft earns.
 
@@ -127,6 +130,7 @@ recipes are picked up the next time you open that profession.
 | `/korwineconomy deals` | open the Auction house tab |
 | `/korwineconomy chat` | the recipe ranking in chat (`ah`, `best`, `de`, `all` for the other rankings) |
 | `/korwineconomy scan` | open the next profession not read yet |
+| `/korwineconomy options` | open the Options tab |
 | `/korwineconomy minimap` | hide or show the minimap button |
 | `/korwineconomy pane on\|off` | the lines in the profession window |
 | `/korwineconomy estimates on\|off` | estimated vendor prices from ItemTree |

@@ -247,6 +247,7 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
     KE.Safely("Auctionator link", KE.Prices.OnLogin)
     KE.Safely("Profession window", KE.Pane.Ensure)
     KE.Safely("Minimap button", KE.Panel.EnsureMinimapButton)
+    KE.Safely("Options list", KE.Panel.RegisterSettings)
     if KE.Disenchant then
       KE.Safely("Item tooltips", KE.Disenchant.InstallTooltip)
     end
@@ -283,6 +284,7 @@ local HELP = {
   "|cff33ccff/korwineconomy ah|best|de|all|r - the other rankings, in chat (de: disenchanted)",
   "|cff33ccff/korwineconomy scan|r - read what is open, and open the next profession not read yet",
   "|cff33ccff/korwineconomy deals|r - what Auctionator last saw listed under what a vendor pays",
+  "|cff33ccff/korwineconomy options|r - the settings (also in the game's Options > AddOns)",
   "|cff33ccff/korwineconomy minimap|r - hide the minimap button, or show it again",
   "|cff33ccff/korwineconomy 30|r - show 30 rows in chat (the default is " .. KE.DEFAULT_ROWS .. ")",
   "|cff33ccff/korwineconomy debug|r - price sources, and the selected recipe's breakdown",
@@ -330,6 +332,8 @@ function KE.Slash(message)
     KE.Prices.Forget(argument)
   elseif command == "pane" then
     KE.Pane.SetEnabled(argument)
+  elseif command == "options" or command == "config" or command == "settings" then
+    KE.Panel.OpenOptions()
   elseif command == "minimap" then
     KE.Panel.ToggleMinimapButton()
   elseif tonumber(command) then

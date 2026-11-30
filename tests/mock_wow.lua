@@ -942,6 +942,23 @@ function M.RunItemPostCalls(tooltip, itemID)
     func(tooltip, { type = Enum.TooltipDataType.Item, id = itemID })
   end
 end
+-- The game's Options window and its AddOns list (Blizzard_Settings_Shared, Blizzard_Settings.lua).
+SettingsPanel = NewRegion(nil)
+SettingsPanel:Hide()
+M.settingsCategories = {} -- { frame, name, addon }
+Settings = {}
+function Settings.RegisterCanvasLayoutCategory(frame, name)
+  local category = { frame = frame, name = name, id = #M.settingsCategories + 1 }
+  M.settingsCategories[#M.settingsCategories + 1] = category
+  return category
+end
+function Settings.RegisterAddOnCategory(category)
+  category.addon = true
+end
+function HideUIPanel(frame)
+  frame:Hide()
+end
+
 -- The mouse over an item in the bags: the game's own item tooltip for it.
 function M.HoverItem(itemID, tooltip)
   tooltip = tooltip or GameTooltip
